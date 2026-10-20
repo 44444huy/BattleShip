@@ -14,8 +14,15 @@
 #define TURN_MS 30000
 #define PLACEMENT_MS 120000
 
-enum MatchSource { CHALLENGE_MATCH, REMATCH_MATCH, MATCHMAKING_MATCH };
-struct Client {
+enum MatchSource
+{
+    CHALLENGE_MATCH,
+    REMATCH_MATCH,
+    MATCHMAKING_MATCH
+};
+
+struct Client
+{
     int fd, closing, failed;
     char buffer[MESSAGE_SIZE];
     size_t used;
@@ -30,7 +37,9 @@ struct Client {
     int game_index, game_player_index;
     int last_opponent_index, rematch_from;
 };
-struct GameSession {
+
+struct GameSession
+{
     int active, playing;
     sqlite3_int64 id;
     enum MatchSource source;
@@ -40,10 +49,13 @@ struct GameSession {
     int64_t started_at, placement_deadline, turn_deadline, remaining_ms;
     struct Game game;
 };
+
 /* Injectable sources let tests advance time and reproduce generated fleets. */
 typedef int64_t (*ServerClock)(void *context);
 typedef int (*ServerRandom)(void *context, uint32_t *value);
-struct Server {
+
+struct Server
+{
     sqlite3 *db;
     struct Client clients[MAX_CLIENTS];
     struct GameSession games[MAX_GAMES];
@@ -75,7 +87,8 @@ void run_matchmaking(struct Server *server);
 void process_deadlines(struct Server *server);
 int64_t next_wakeup_ms(struct Server *server);
 int generate_random_fleet(struct Player *player, ServerRandom random, void *context);
-void handle_game_command(struct Server *server, int client, const char *command, int argc, char **argv);
+void handle_game_command(
+    struct Server *server, int client, const char *command, int argc, char **argv);
 void send_board(struct Server *server, int client, int opponent);
 void process_message(struct Server *server, int client, const char *message);
 void send_query(struct Server *server, int client, const char *command, int argc, char **argv);

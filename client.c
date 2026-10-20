@@ -19,8 +19,7 @@ static int parse_port(const char *text, int *port)
     errno = 0;
     value = strtol(text, &end, 10);
 
-    if (errno != 0 || text[0] == '\0' || end[0] != '\0' ||
-        value < 1 || value > 65535)
+    if (errno != 0 || text[0] == '\0' || end[0] != '\0' || value < 1 || value > 65535)
     {
         return 0;
     }
@@ -58,8 +57,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (connect(server_fd, (struct sockaddr *)&server_address,
-                sizeof(server_address)) == -1)
+    if (connect(server_fd, (struct sockaddr *)&server_address, sizeof(server_address)) == -1)
     {
         perror("connect");
         close(server_fd);
@@ -69,8 +67,7 @@ int main(int argc, char *argv[])
     printf("Connected to the server.\n");
 
     char response[MESSAGE_SIZE];
-    int receive_result = receive_line(server_fd,
-                                      response, sizeof(response));
+    int receive_result = receive_line(server_fd, response, sizeof(response));
 
     if (receive_result != 1)
     {
@@ -128,8 +125,7 @@ int main(int argc, char *argv[])
             FD_SET(STDIN_FILENO, &read_fds);
         }
 
-        int ready = select(server_fd + 1, &read_fds,
-                           NULL, NULL, NULL);
+        int ready = select(server_fd + 1, &read_fds, NULL, NULL, NULL);
 
         if (ready == -1)
         {
@@ -144,8 +140,7 @@ int main(int argc, char *argv[])
 
         if (FD_ISSET(server_fd, &read_fds))
         {
-            receive_result = receive_line(server_fd,
-                                          response, sizeof(response));
+            receive_result = receive_line(server_fd, response, sizeof(response));
 
             if (receive_result == 1)
             {
@@ -165,14 +160,12 @@ int main(int argc, char *argv[])
             }
             else
             {
-                fprintf(stderr,
-                        "\nCould not receive a complete response.\n");
+                fprintf(stderr, "\nCould not receive a complete response.\n");
                 break;
             }
         }
 
-        if (!input_open || quit_sent ||
-            !FD_ISSET(STDIN_FILENO, &read_fds))
+        if (!input_open || quit_sent || !FD_ISSET(STDIN_FILENO, &read_fds))
         {
             continue;
         }
