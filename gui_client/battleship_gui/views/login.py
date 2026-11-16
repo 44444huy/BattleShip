@@ -1,0 +1,62 @@
+from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout, QWidget
+
+from .common import button, label, section
+
+
+class LoginView(QWidget):
+    def __init__(self, app):
+        super().__init__()
+        layout = section(self, "Kết nối BattleShip", "Hai người chơi · hai đội tàu · một trận đấu TCP")
+        layout.addStretch(1)
+        card = QWidget()
+        card.setObjectName("loginCard")
+        card.setMaximumWidth(570)
+        content = QVBoxLayout(card)
+        content.addWidget(label("Server và tài khoản", "heading"))
+        form = QFormLayout()
+        self.host = QLineEdit("127.0.0.1")
+        self.host.setAccessibleName("Địa chỉ server")
+        self.port = QSpinBox()
+        self.port.setRange(1, 65535)
+        self.port.setValue(8080)
+        self.port.setAccessibleName("Cổng TCP")
+        self.username = QLineEdit()
+        self.username.setMaxLength(31)
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.password.setMaxLength(63)
+        form.addRow("Địa chỉ server", self.host)
+        form.addRow("Cổng TCP", self.port)
+        form.addRow("Tên tài khoản", self.username)
+        form.addRow("Mật khẩu", self.password)
+        content.addLayout(form)
+        row = QHBoxLayout()
+        self.connect_button = button("Kết nối", lambda: app.connect_to(self.host.text(), self.port.value()), True)
+        self.ping_button = button("Kiểm tra PING", lambda: app.command("PING"))
+        self.disconnect_button = button("Ngắt kết nối", app.disconnect_session)
+        for widget in (self.connect_button, self.ping_button, self.disconnect_button):
+            row.addWidget(widget)
+        content.addLayout(row)
+        row = QHBoxLayout()
+        self.register = button("Đăng ký", lambda: app.authenticate("REGISTER"))
+        self.login = button("Đăng nhập", lambda: app.authenticate("LOGIN"), True)
+        row.addWidget(self.register)
+        row.addWidget(self.login)
+        content.addLayout(row)
+        self.password.returnPressed.connect(self.login.click)
+        self.help = label("Kết nối rồi đăng nhập. Tài khoản mới cần đăng ký trước.", "muted")
+        content.addWidget(self.help)
+        center = QHBoxLayout()
+        center.addStretch(1)
+        center.addWidget(card, 8)
+        center.addStretch(1)
+        layout.addLayout(center)
+        layout.addStretch(2)
+
+    def render(self, connected, connecting, busy):
+        self.connect_button.setEnabled(not connected and not connecting)
+        self.disconnect_button.setEnabled(connected or connecting)
+        self.host.setEnabled(not connected and not connecting)
+        self.port.setEnabled(not connected and not connecting)
+        for control in (self.ping_button, self.register, self.login):
+            control.setEnabled(connected and not busy)
