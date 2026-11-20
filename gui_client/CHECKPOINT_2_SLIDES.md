@@ -4,7 +4,7 @@ Bản nội dung cho 9 slide. **On slide** là phần đưa lên PowerPoint. **L
 
 Bản này bám theo `feature/gui` tại commit `c1ffdb9`. Thời lượng tập thử khoảng **8 phút 20 giây**, gồm gần 2 phút demo. Lịch và thời lượng chính thức của Checkpoint 2 vẫn cần xác nhận trên Teams.
 
-## Slide 1 · BattleShip Online | 0:35
+## 1. Slide 1 · BattleShip Online | 0:35
 
 **On slide**
 
@@ -16,7 +16,7 @@ Bản này bám theo `feature/gui` tại commit `c1ffdb9`. Thời lượng tập
 
 > Good morning. We are Group 08, and our project is an online version of BattleShip. Each player places five ships and tries to sink the other player’s fleet. Today we’ll show what has changed since Checkpoint 1, then follow one click on the board. You’ll see the line sent by the client, how the server reads it, and why both screens update from the same shot.
 
-## Slide 2 · Progress Since Checkpoint 1 | 0:45
+## 2. Slide 2 · Progress Since Checkpoint 1 | 0:45
 
 **On slide**
 
@@ -30,7 +30,7 @@ Bản này bám theo `feature/gui` tại commit `c1ffdb9`. Thời lượng tập
 
 > At Checkpoint 1, we showed a C terminal client and proposed JavaFX for the graphical client. The current desktop client is written in Python with PySide6. The C terminal client is still available. We now have a flow from joining a ranked match to seeing its result and opening the replay. Before I demo it, I’ll show how the desktop clients and the server exchange messages.
 
-## Slide 3 · Client–Server Architecture | 0:55
+## 3. Slide 3 · Client–Server Architecture | 0:55
 
 **On slide**
 
@@ -50,7 +50,7 @@ Player B desktop client ── TCP ──┘
 
 **Ghi chú tập nói** — Khi chỉ vào sơ đồ, lần lượt chỉ vào GUI, đường TCP và server. Câu dễ nhớ là *PySide6 draws the board. TCP carries bytes. BattleShip defines what those bytes mean.*
 
-## Slide 4 · Protocol 1 of 4 — Transport & Message Format | 0:45
+## 4. Slide 4 · Protocol 1 of 4 — Transport & Message Format | 0:45
 
 **On slide**
 
@@ -73,7 +73,7 @@ One command line on the wire
 
 **Ghi chú khi làm slide** — Cho chữ `SHOOT`, `A1` và `LF` đủ lớn để nhìn rõ khi chiếu. `\n` là ký hiệu minh họa cho **một byte xuống dòng**. Nếu cần giải thích tọa độ, `A` là hàng và `1` là cột.
 
-## Slide 5 · Protocol 2 of 4 — Requests, Replies & Events | 0:40
+## 5. Slide 5 · Protocol 2 of 4 — Requests, Replies & Events | 0:40
 
 **On slide**
 
@@ -90,7 +90,7 @@ One command line on the wire
 
 **Ghi chú tập nói** — Bảng đang minh họa một thao tác. Lệnh liệt kê như `LIST_READY` có thể trả nhiều dòng, bắt đầu với `READY_LIST <count>` và kết thúc bằng `READY_LIST_END`.
 
-## Slide 6 · Protocol 3 of 4 — Reading the TCP Stream | 0:55
+## 6. Slide 6 · Protocol 3 of 4 — Reading the TCP Stream | 0:55
 
 **On slide**
 
@@ -108,7 +108,7 @@ One command line on the wire
 
 **Ghi chú tập nói** — Đây là hai ví dụ về cách dữ liệu *có thể* đến. Khi gửi hai lần, TCP và hệ điều hành vẫn có thể đưa dữ liệu cho bên nhận trong một lần đọc. Bài [kiểm thử TCP](../tests/test_protocol.py#L88) thực tế gửi `PI` rồi `NG\r\nHELLO\n`, và kiểm tra nhận `PONG` rồi `WELCOME`.
 
-## Slide 7 · Protocol 4 of 4 — From Match Setup to a Shot | 1:10
+## 7. Slide 7 · Protocol 4 of 4 — From Match Setup to a Shot | 1:10
 
 **On slide**
 
@@ -137,7 +137,7 @@ Player A                    C server                     Player B
 
 **Ghi chú khi làm slide** — Hai mũi tên kết quả đi trên hai kết nối riêng. Sơ đồ lược bớt các bản tin đặt tàu và cập nhật lượt để giữ trọng tâm vào một phát bắn. Khi nói *hit keeps the turn*, đang minh họa một phát trúng chưa kết thúc trận. [Đặc tả đặt tàu](../PROTOCOL.md#L75) · [Xử lý phát bắn](../server_game.c#L188)
 
-## Slide 8 · Live Demo — Two Clients, One Match | 1:50
+## 8. Slide 8 · Live Demo — Two Clients, One Match | 1:50
 
 **On slide**
 
@@ -155,13 +155,13 @@ Player A                    C server                     Player B
 
 **Chuẩn bị và thao tác**
 
-- Chạy server bằng cơ sở dữ liệu demo riêng theo [README GUI](README.md#L7). Mở sẵn hai cửa sổ cạnh nhau và đăng nhập hai tài khoản thử khác nhau. Bấm **Kiểm tra PING** trong buổi tập. Nếu GUI Windows không nhận `PONG` khi dùng `127.0.0.1`, kiểm tra lại IPv4 của WSL theo [hướng dẫn kết nối](README.md#L57).
+- Chạy server bằng cơ sở dữ liệu demo riêng theo [README GUI](README.md#1-chạy-thử). Mở sẵn hai cửa sổ cạnh nhau và đăng nhập hai tài khoản thử khác nhau. Bấm **Kiểm tra PING** trong buổi tập. Nếu GUI Windows không nhận `PONG` khi dùng `127.0.0.1`, kiểm tra lại IPv4 của WSL theo [hướng dẫn kết nối](README.md#2-tìm-địa-chỉ-server-wsl).
 - Dùng hai tài khoản mới có cùng Elo `1000` để ghép ngay. Bấm **Tìm trận xếp hạng** trên A, đợi A hiện đang tìm trận, rồi bấm trên B. Giữ sẵn sơ đồ đội tàu mẫu cạnh màn hình để đặt nhanh trong lúc nói.
 - Đội tàu mẫu cho cả hai bàn dùng các ô bắt đầu `A1`, `C1`, `E1`, `G1`, `I1` theo thứ tự năm tàu, tất cả theo chiều ngang. Bấm **Gửi đội tàu** ở cả hai cửa sổ. Với cách bố trí này A bắn `A1` chắc chắn trúng và bắn `J10` chắc chắn trượt. Tập trước để gửi đủ tàu trong 120 giây và thực hiện phát bắn trong 30 giây mỗi lượt.
 - Trên B bấm **Đầu hàng** và xác nhận. Với hai tài khoản mới cùng điểm, A thắng lên `1016`, B thua còn `984`. Sau đó mở **Xếp hạng & lịch sử** và chọn **Xem lại trận đã chọn**, hoặc mở replay trực tiếp từ màn kết quả bằng **Xem lại trận**.
 - Có thể chuẩn bị sẵn ảnh hoặc đoạn quay ngắn của đúng kịch bản phòng khi mất thời gian kết nối. Ưu tiên cảnh hai màn hình sau phát bắn `A1`, rồi cảnh kết quả hoặc replay.
 
-## Slide 9 · Verification & Current Limits | 0:45
+## 9. Slide 9 · Verification & Current Limits | 0:45
 
 **On slide**
 
@@ -175,7 +175,7 @@ Player A                    C server                     Player B
 
 **Ghi chú tập nói** — Ngày 21/11/2026, `make all test integration` chạy thành công trong Ubuntu WSL trên bản sao tạm của `c1ffdb9`. Đây là kết quả của bộ kiểm thử máy chủ và TCP, còn phần thao tác hai cửa sổ ở slide 8 cần tập riêng trước buổi trình bày. Bảng tiêu chí Topic 4 dùng diễn đạt cập nhật điểm sau mỗi trận. Nếu thầy hỏi, nêu cách tính hiện tại và xác nhận cách chấm cho trận thách đấu và tái đấu. Đồng hồ đặt tàu và lượt bắn hiện dùng thời hạn cố định do server đặt. [Phạm vi kiểm thử](../README.md#L205) · [Ghi chú về Elo](../README.md#L179)
 
-## Câu hỏi có thể gặp
+## 10. Câu hỏi có thể gặp
 
 | Câu hỏi | Câu trả lời ngắn để tập | Chỗ mở khi cần minh họa |
 | --- | --- | --- |

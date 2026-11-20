@@ -4,7 +4,7 @@ Client desktop cho server BattleShip C. PySide6 dựng giao diện; phần mạn
 `socket` chuẩn của Python và kết nối TCP trực tiếp, theo [PROTOCOL.md](../PROTOCOL.md).
 Client terminal hiện có vẫn dùng được và có thể chơi cùng client GUI.
 
-## Chạy thử
+## 1. Chạy thử
 
 1. Trong Linux/WSL, ở thư mục gốc repo, build và chạy server. Khi demo nên dùng
    cơ sở dữ liệu riêng; `./server` sẽ tạo file nếu chưa có:
@@ -37,7 +37,7 @@ Client terminal hiện có vẫn dùng được và có thể chơi cùng client
 3. Mở hai cửa sổ GUI bằng lệnh ở bước 2. Nếu server và GUI chạy trên cùng máy,
    thử **Địa chỉ server** `127.0.0.1` và **Cổng TCP** `8080`, rồi bấm **Kết nối**.
    Nếu GUI trên Windows báo hết thời gian chờ, làm theo mục
-   [Tìm địa chỉ server WSL](#tìm-địa-chỉ-server-wsl) bên dưới.
+   [Tìm địa chỉ server WSL](#2-tìm-địa-chỉ-server-wsl) bên dưới.
    Dùng hai tài khoản demo khác nhau. Đăng ký và đăng nhập là hai thao tác riêng.
 
 4. Hai người cùng chọn **Tìm trận xếp hạng**, hoặc một bên **Mời thách đấu** và
@@ -54,7 +54,7 @@ TCP hiện không mã hóa; dùng tài khoản thử trên mạng tin cậy. GUI
 khẩu. Ngắt kết nối khi đang chơi có thể bị tính là bỏ cuộc; server không hỗ trợ
 nối lại trận cũ. Đồng hồ trên GUI hiển thị thời hạn server gửi.
 
-## Tìm địa chỉ server WSL
+## 2. Tìm địa chỉ server WSL
 
 Ví dụ khi server chạy trong Ubuntu WSL và GUI chạy trên Windows:
 
@@ -90,7 +90,9 @@ chỉ xác nhận có thể mở kết nối TCP; **Kiểm tra PING** trong GUI 
 
 Xem thêm [hướng dẫn mạng WSL của Microsoft](https://learn.microsoft.com/windows/wsl/networking).
 
-## Đọc mã
+## 3. Đọc mã
+
+Xem [kiến trúc GUI](ARCHITECTURE.md) để hiểu các thành phần và đường đi của một bản tin.
 
 Nếu mới làm quen với GUI, đọc [hướng dẫn codebase](CODEBASE_GUIDE.md) để lần theo các thao tác từ nút bấm đến phản hồi của server.
 
@@ -100,7 +102,7 @@ hiệu Qt. `protocol.py` tự định nghĩa cách mã hóa lệnh và đọc b�
 phục vụ đặt tàu và hiển thị, `replay.py` dựng lại từng bước từ log server.
 Các phần giao diện nằm trong `views/`.
 
-## Kiểm thử
+## 4. Kiểm thử
 
 Từ `gui_client/`, chạy bằng Python trong môi trường ảo:
 
