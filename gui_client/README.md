@@ -92,6 +92,8 @@ Xem thêm [hướng dẫn mạng WSL của Microsoft](https://learn.microsoft.co
 
 ## Đọc mã
 
+Nếu mới làm quen với GUI, đọc [hướng dẫn codebase](CODEBASE_GUIDE.md) để lần theo các thao tác từ nút bấm đến phản hồi của server.
+
 `connection.py` là nơi duy nhất tạo socket, nhận byte và chuyển dòng qua tín
 hiệu Qt. `protocol.py` tự định nghĩa cách mã hóa lệnh và đọc bản tin BattleShip.
 `state.py` cập nhật trạng thái từ phản hồi; `window.py` điều phối thao tác. `boards.py`
