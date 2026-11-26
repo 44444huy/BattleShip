@@ -90,9 +90,9 @@ def run(binary):
             a.socket.sendall(b"NG\r\nHELLO\n")
             assert a.line() == "PONG" and a.line() == "WELCOME"
             a.socket.sendall(b"X" * 300 + b"\nPING\n")
-            assert a.line().startswith("ERROR") and a.line() == "PONG"
+            assert a.line() == "ERROR 102 Invalid or oversized message" and a.line() == "PONG"
             a.socket.sendall(b"PING\x00ignored\nPING\n")
-            assert a.line().startswith("ERROR") and a.line() == "PONG"
+            assert a.line() == "ERROR 102 Invalid or oversized message" and a.line() == "PONG"
             a.login("alice")
             b.login("bob")
             outsider.login("charlie")
@@ -150,7 +150,7 @@ def run(binary):
             assert boards[1][0][0] == "X"
             assert sum(cell == "S" for row in boards[1] for cell in row) == 16
             outsider.send(f"REPLAY {match_id}")
-            assert outsider.line() == "ERROR Replay unavailable"
+            assert outsider.line() == "ERROR 500 Replay unavailable"
 
             # A live disconnect is a ranked loss; cached Elo and SQL agree.
             a.send("READY")
@@ -191,7 +191,7 @@ def run(binary):
             peers.append(a)
             a.login("alice", register=False)
             a.send(f"REPLAY {unfinished}")
-            assert a.line() == "ERROR Replay unavailable"
+            assert a.line() == "ERROR 500 Replay unavailable"
             a.send("HISTORY 0")
             assert a.until("HISTORY_END")[0] == "HISTORY_BEGIN 2"
             a.send(f"REPLAY {match_id}")

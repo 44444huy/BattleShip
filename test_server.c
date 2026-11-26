@@ -121,6 +121,17 @@ static void test_challenges(void)
     CHECK(contains(s,0,"CHALLENGE_CANCELLED player1"));
     process_message(s,1,"RESIGN"); CHECK(s->clients[1].account.rating==984 && s->clients[2].account.rating==1016);
     destroy(s);
+
+    /* With every game slot taken, the player who accepts is told why too. */
+    s=fixture();
+    /* Paused placeholder games, so process_deadlines() leaves them alone. */
+    for(int i=0;i<MAX_GAMES;i++) { s->games[i].active=s->games[i].playing=s->games[i].paused=1; s->games[i].client_indices[0]=4; s->games[i].client_indices[1]=5; }
+    process_message(s,0,"CHALLENGE player1"); clear_output(s);
+    process_message(s,1,"ACCEPT_CHALLENGE player0");
+    CHECK(contains(s,0,"ERROR 601 Server game capacity reached") && contains(s,1,"ERROR 601 Server game capacity reached"));
+    CHECK(s->clients[1].challenges_from[0] && s->clients[0].game_index==-1);
+    memset(s->games,0,sizeof(s->games));
+    destroy(s);
 }
 static void test_fleets(void)
 {
@@ -131,7 +142,7 @@ static void test_fleets(void)
     CHECK(!all_ships_placed(g->game.players[0].fleet));
     CHECK(scalar(s,"SELECT COUNT(*) FROM match_events WHERE payload LIKE 'SHIP %'")==0);
     process_message(s,0,fleet); struct Player accepted=g->game.players[0];
-    process_message(s,0,fleet); CHECK(contains(s,0,"ERROR Fleet already accepted"));
+    process_message(s,0,fleet); CHECK(contains(s,0,"ERROR 402 Fleet already accepted"));
     now=deadline-1; process_deadlines(s); CHECK(!g->playing);
     clear_output(s); now=deadline; process_deadlines(s);
     CHECK(g->playing && !memcmp(&accepted,&g->game.players[0],sizeof(accepted)));
@@ -142,7 +153,7 @@ static void test_fleets(void)
     destroy(s);
     s=fixture(); CHECK(start_match(s,0,1,CHALLENGE_MATCH));
     now+=PLACEMENT_MS; process_message(s,0,fleet);
-    CHECK(contains(s,0,"AUTO_FLEET") && contains(s,0,"ERROR Fleet already accepted"));
+    CHECK(contains(s,0,"AUTO_FLEET") && contains(s,0,"ERROR 402 Fleet already accepted"));
     CHECK(s->games[s->clients[0].game_index].playing); destroy(s);
     for(uint32_t n=1;n<=100;n++) {
         struct Player p; uint32_t state=n;
@@ -162,7 +173,7 @@ static void test_timers(void)
     process_message(s,0,"SHOOT Z99"); CHECK(g->turn_deadline==deadline);
     process_message(s,0,"SHOOT J10"); CHECK(g->game.current_turn==1 && g->turn_deadline==now+TURN_MS);
     struct Game saved=g->game; now=g->turn_deadline; process_message(s,1,"SHOOT A1");
-    CHECK(g->game.current_turn==0 && contains(s,1,"ERROR Not your turn"));
+    CHECK(g->game.current_turn==0 && contains(s,1,"ERROR 405 Not your turn"));
     CHECK(!memcmp(saved.players,g->game.players,sizeof(saved.players)));
     CHECK(contains(s,0,"TURN_TIMEOUT player1"));
     now+=5000; process_message(s,0,"PAUSE"); CHECK(g->paused && g->remaining_ms==25000);
@@ -193,7 +204,7 @@ static void test_history_and_failures(void)
     process_message(s,0,"HISTORY 0"); CHECK(contains(s,0,"MATCHMAKING LOSE RESIGN -16"));
     char replay[64]; snprintf(replay,sizeof(replay),"REPLAY %lld",id);
     process_message(s,0,replay); CHECK(contains(s,0,"SHIP 1 1 A1 H 5 MANUAL") && contains(s,0,"SHOT 0 A1 HIT") && contains(s,0,"REPLAY_END -1"));
-    process_message(s,2,replay); CHECK(contains(s,2,"ERROR Replay unavailable"));
+    process_message(s,2,replay); CHECK(contains(s,2,"ERROR 500 Replay unavailable"));
     process_message(s,0,"LEADERBOARD 0"); CHECK(contains(s,0,"RANK 1 player1 1016"));
     manual_game(s,MATCHMAKING_MATCH); index=s->clients[0].game_index;
     CHECK(sqlite3_exec(s->db,"CREATE TRIGGER fail_shot BEFORE INSERT ON match_events WHEN NEW.payload LIKE 'SHOT %' BEGIN SELECT RAISE(FAIL,'injected'); END",NULL,NULL,NULL)==SQLITE_OK);
@@ -249,7 +260,7 @@ static void test_pagination_and_validation(void)
     manual_game(s,CHALLENGE_MATCH); g=&s->games[s->clients[0].game_index];
     sqlite3_int64 id=g->id;
     char query[80]; snprintf(query,sizeof(query),"REPLAY %lld",id);
-    process_message(s,0,query); CHECK(contains(s,0,"ERROR Replay unavailable"));
+    process_message(s,0,query); CHECK(contains(s,0,"ERROR 500 Replay unavailable"));
     for(int i=0;i<110;i++) { now=g->turn_deadline; process_deadlines(s); clear_output(s); }
     process_message(s,0,"RESIGN");
     clear_output(s); process_message(s,0,query);
@@ -265,7 +276,7 @@ static void test_pagination_and_validation(void)
     process_message(s,0,"HISTORY 0"); CHECK(contains(s,0,"HISTORY_BEGIN 20") && contains(s,0,"HISTORY_END 20"));
     clear_output(s); process_message(s,0,"HISTORY 20");
     CHECK(contains(s,0,"HISTORY_BEGIN 1") && contains(s,0,"HISTORY_END -1"));
-    process_message(s,0,"HISTORY -1"); CHECK(contains(s,0,"ERROR Invalid HISTORY arguments"));
+    process_message(s,0,"HISTORY -1"); CHECK(contains(s,0,"ERROR 101 Invalid HISTORY arguments"));
     clear_output(s); process_message(s,0,"LEADERBOARD 0");
     CHECK(contains(s,0,"RANK 1 player0 1000\nRANK 2 player1 1000"));
     destroy(s);

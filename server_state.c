@@ -62,6 +62,10 @@ void emit_both(struct Server *server, struct GameSession *game, const char *form
     if (n < 0 || n >= MESSAGE_SIZE) return;
     for (int p = 0; p < 2; ++p) emit(server, game->client_indices[p], "%s", line);
 }
+void emit_error(struct Server *server, int client, enum ErrorCode code, const char *detail)
+{
+    emit(server, client, MSG_ERROR " %d %s", (int)code, detail ? detail : error_text(code));
+}
 int find_online_client(struct Server *server, const char *username)
 {
     for (int i = 0; i < MAX_CLIENTS; ++i) {
@@ -78,7 +82,7 @@ void cancel_challenges(struct Server *server, int index)
     for (int i = 0; i < MAX_CLIENTS; ++i) {
         if (client->challenges_from[i] || server->clients[i].challenges_from[index]) {
             client->challenges_from[i] = server->clients[i].challenges_from[index] = 0;
-            emit(server, i, "CHALLENGE_CANCELLED %s", client->account.username);
+            emit(server, i, MSG_CHALLENGE_CANCELLED " %s", client->account.username);
         }
     }
 }
@@ -89,7 +93,7 @@ void cancel_rematches(struct Server *server, int index)
         struct Client *other = &server->clients[i];
         if (other->rematch_from == index || c->rematch_from == i) {
             other->rematch_from = -1;
-            emit(server, i, "REMATCH_CANCELLED %s", c->account.username);
+            emit(server, i, MSG_REMATCH_CANCELLED " %s", c->account.username);
         }
         if (other->last_opponent_index == index) other->last_opponent_index = -1;
     }

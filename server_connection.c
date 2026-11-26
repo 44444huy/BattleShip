@@ -1,5 +1,6 @@
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -13,14 +14,15 @@ void accept_new_client(struct Server *s, int listen_fd)
     int index = -1;
     for (int i = 0; i < MAX_CLIENTS; ++i) if (s->clients[i].fd == -1) { index = i; break; }
     if (index == -1 || fd >= FD_SETSIZE) {
-        const char full[] = "ERROR Server full\n";
-        (void)send(fd, full, sizeof(full)-1, MSG_NOSIGNAL | MSG_DONTWAIT);
+        char full[64];
+        int n = snprintf(full, sizeof(full), MSG_ERROR " %d %s\n", ERR_SERVER_FULL, error_text(ERR_SERVER_FULL));
+        (void)send(fd, full, (size_t)n, MSG_NOSIGNAL | MSG_DONTWAIT);
         close(fd); return;
     }
     int flags = fcntl(fd, F_GETFL, 0);
     if (flags == -1 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1) { close(fd); return; }
     reset_client(&s->clients[index]); s->clients[index].fd = fd;
-    emit(s, index, "CONNECTED");
+    emit(s, index, MSG_CONNECTED);
 }
 int receive_client_data(struct Server *s, int ci)
 {
@@ -39,7 +41,7 @@ int receive_client_data(struct Server *s, int ci)
             c->used = 0;
             if (c->closing || c->failed) break;
         } else if ((ch < 32 && ch != '\t') || ch == 127 || c->used + 1 >= sizeof(c->buffer)) {
-            emit(s, ci, "ERROR Invalid or oversized message");
+            emit_error(s, ci, ERR_INVALID_MESSAGE, NULL);
             c->used = 0; c->discarding_line = 1;
         } else c->buffer[c->used++] = (char)ch;
     }
