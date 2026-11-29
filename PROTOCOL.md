@@ -8,7 +8,8 @@ through its next newline; the following request can still be processed.
 
 Command names are case-sensitive. Coordinates are A1–J10 (row letter, column
 number), with lowercase letters accepted. Directions are H or V. Arguments
-are whitespace-separated and cannot contain spaces. Errors use `ERROR <text>`.
+are whitespace-separated and cannot contain spaces. Errors use
+`ERROR <code> <text>` (see "Error codes" at the end).
 The server can send unsolicited events at any time, including between command
 responses. A client must dispatch by message type, not assume one response
 per command. Server output is nonblocking and bounded; a peer that cannot keep
@@ -227,3 +228,45 @@ Player indices always refer to the header's player0/player1, not the viewer.
 A resignation/disconnect during placement can finish with fewer than ten SHIP
 records; a replay must render the submitted fleets without inventing missing
 ones. Invalid actions are neither applied nor logged.
+
+## Error codes
+
+Every request can be answered with `ERROR <code> <text>` instead of its normal
+reply; nothing changes on the server. Clients should branch on the code; the
+text is for people and can carry detail, e.g. `ERROR 101 Use: SHOOT <A1-J10>`.
+The names and codes live in `messages.h`.
+
+| Code | Default text | Meaning |
+| --- | --- | --- |
+| 100 | Unknown command | Unknown request name |
+| 101 | Unexpected arguments | Wrong number or format of arguments (`Use: ...`, `Too many arguments`, `Invalid <COMMAND> arguments`) |
+| 102 | Invalid or oversized message | Line over 255 bytes or with control bytes; discarded through its LF |
+| 200 | Login required | Request needs a logged-in session |
+| 201 | Already logged in | REGISTER/LOGIN while logged in |
+| 202 | Invalid username or password format | Credentials break the field rules |
+| 203 | Invalid username or password | Wrong credentials |
+| 204 | Username already exists | REGISTER with a taken name |
+| 205 | Account already online | That account has a live session |
+| 300 | Already in a match | Lobby request while in a match |
+| 301 | Player is not available | Target offline, in a match or yourself |
+| 302 | Challenge already pending | A challenge between the two players exists |
+| 303 | No matching challenge | Nothing to accept or decline from that player |
+| 304 | No previous opponent available | Rematch impossible |
+| 305 | Rematch request already pending | A rematch offer exists |
+| 306 | No rematch request | Nothing to accept or decline |
+| 400 | Not in a match | Game request outside a match |
+| 401 | Both fleets are not ready | Shot or control before GAME_READY |
+| 402 | Fleet already accepted | Second PLACE_FLEET |
+| 403 | Invalid fleet | Bad id, coordinate, direction, bounds or overlap |
+| 404 | Incomplete fleet | Not all five ships |
+| 405 | Not your turn | SHOOT out of turn |
+| 406 | Coordinate already shot | Repeated cell |
+| 407 | Game is suspended | SHOOT while paused or a draw is pending |
+| 408 | Game is already suspended | PAUSE while paused or a draw is pending |
+| 409 | Only the player who paused can resume | RESUME by the other player |
+| 410 | Draw offer already pending | Second DRAW |
+| 411 | No draw offer from opponent | ACCEPT_DRAW/DECLINE_DRAW without an offer |
+| 500 | Replay unavailable | Not a participant, unfinished, aborted or unknown match |
+| 600 | Server full | 100 connections in use; the server then closes the socket |
+| 601 | Server game capacity reached | No free match slot; sent to both players |
+| 602 | Storage unavailable | Database error; nothing was saved |

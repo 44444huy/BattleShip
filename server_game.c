@@ -27,7 +27,7 @@ void abort_match(struct Server *s, int index)
     }
     const char *reason = s->shutting_down ? "SERVER_SHUTDOWN" : "SERVER_ERROR";
     storage_abort(s->db, g->id, reason);
-    emit_both(s, g, "MATCH_ABORTED %lld %s", g->id, reason);
+    emit_both(s, g, MSG_MATCH_ABORTED " %lld %s", g->id, reason);
     release_match(s, index, 0);
 }
 
@@ -74,16 +74,8 @@ int finish_match(struct Server *s, int index, int winner, const char *reason)
     {
         int client = g->client_indices[p];
         s->clients[client].account.rating = ratings[p];
-        emit(s,
-             client,
-             "GAME_RESULT %s %s %lld %d %d",
-             winner == -1  ? "DRAW"
-             : winner == p ? "WIN"
-                           : "LOSE",
-             reason,
-             g->id,
-             ratings[p],
-             deltas[p]);
+        emit(s, client, MSG_GAME_RESULT " %s %s %lld %d %d", winner == -1 ? "DRAW" : winner == p ? "WIN" : "LOSE",
+             reason, g->id, ratings[p], deltas[p]);
     }
     release_match(s, index, 1);
     return 1;
@@ -98,34 +90,18 @@ int start_match(struct Server *s, int first, int second, enum MatchSource source
         return 0;
     }
     int index = -1;
-    for (int i = 0; i < MAX_GAMES; ++i)
-    {
-        if (!s->games[i].active)
-        {
-            index = i;
-            break;
-        }
-    }
-    if (index == -1)
-    {
-        emit(s, first, "ERROR Server game capacity reached");
+    for (int i = 0; i < MAX_GAMES; ++i) if (!s->games[i].active) { index = i; break; }
+    if (index == -1) {
+        /* Both players learn why the match did not start, including the one who accepted. */
+        emit_error(s, first, ERR_GAME_CAPACITY, NULL); emit_error(s, second, ERR_GAME_CAPACITY, NULL);
         return 0;
     }
-    const char *name = source == MATCHMAKING_MATCH ? "MATCHMAKING"
-                       : source == REMATCH_MATCH   ? "REMATCH"
-                                                   : "CHALLENGE";
+    const char *name = source == MATCHMAKING_MATCH ? "MATCHMAKING" : source == REMATCH_MATCH ? "REMATCH" : "CHALLENGE";
     int ratings[2] = {a->account.rating, b->account.rating};
     sqlite3_int64 id = storage_start(s->db, a->account.id, b->account.id, name, ratings);
-    if (!id)
-    {
-        emit(s, first, "ERROR Storage unavailable");
-        emit(s, second, "ERROR Storage unavailable");
-        return 0;
-    }
-    cancel_challenges(s, first);
-    cancel_challenges(s, second);
-    cancel_rematches(s, first);
-    cancel_rematches(s, second);
+    if (!id) { emit_error(s, first, ERR_STORAGE, NULL); emit_error(s, second, ERR_STORAGE, NULL); return 0; }
+    cancel_challenges(s, first); cancel_challenges(s, second);
+    cancel_rematches(s, first); cancel_rematches(s, second);
     struct GameSession *g = &s->games[index];
     memset(g, 0, sizeof(*g));
     g->active = 1;
@@ -141,25 +117,13 @@ int start_match(struct Server *s, int first, int second, enum MatchSource source
     {
         int ci = g->client_indices[p];
         struct Client *c = &s->clients[ci];
-        c->ready = 0;
-        c->game_index = index;
-        c->game_player_index = p;
-        if (source == MATCHMAKING_MATCH)
-        {
-            emit(s, ci, "MATCH_FOUND %s", s->clients[g->client_indices[1 - p]].account.username);
-        }
-        emit(s, ci, "MATCH_START");
-        emit(s, ci, "FLEET_BEGIN %d %d", FLEET_SIZE, PLACEMENT_MS);
+        c->ready = 0; c->game_index = index; c->game_player_index = p;
+        if (source == MATCHMAKING_MATCH) emit(s, ci, MSG_MATCH_FOUND " %s", s->clients[g->client_indices[1-p]].account.username);
+        emit(s, ci, MSG_MATCH_START);
+        emit(s, ci, MSG_FLEET_BEGIN " %d %d", FLEET_SIZE, PLACEMENT_MS);
         for (int j = 0; j < FLEET_SIZE; ++j)
-        {
-            emit(s,
-                 ci,
-                 "FLEET_SHIP %d %s %d",
-                 j + 1,
-                 g->game.players[p].fleet[j].name,
-                 g->game.players[p].fleet[j].length);
-        }
-        emit(s, ci, "FLEET_END");
+            emit(s, ci, MSG_FLEET_SHIP " %d %s %d", j+1, g->game.players[p].fleet[j].name, g->game.players[p].fleet[j].length);
+        emit(s, ci, MSG_FLEET_END);
     }
     return 1;
 }
@@ -172,30 +136,15 @@ static void announce_turn(struct Server *s, struct GameSession *g)
         remaining = 0;
     }
     for (int p = 0; p < 2; ++p)
-    {
-        emit(s,
-             g->client_indices[p],
-             "%s %lld",
-             p == g->game.current_turn ? "YOUR_TURN" : "OPPONENT_TURN",
-             (long long)remaining);
-    }
+        emit(s, g->client_indices[p], "%s %lld", p == g->game.current_turn ? MSG_YOUR_TURN : MSG_OPPONENT_TURN, (long long)remaining);
 }
-
 static void begin_play(struct Server *s, int index)
 {
     struct GameSession *g = &s->games[index];
-    if (!g->active || g->playing || !game_is_ready(&g->game))
-    {
-        return;
-    }
-    if (!record_event(s, index, "GAME_READY 0"))
-    {
-        return;
-    }
-    g->playing = 1;
-    g->remaining_ms = TURN_MS;
-    g->turn_deadline = server_now(s) + TURN_MS;
-    emit_both(s, g, "GAME_READY");
+    if (!g->active || g->playing || !game_is_ready(&g->game)) return;
+    if (!record_event(s, index, "GAME_READY 0")) return;
+    g->playing = 1; g->remaining_ms = TURN_MS; g->turn_deadline = server_now(s) + TURN_MS;
+    emit_both(s, g, MSG_GAME_READY);
     announce_turn(s, g);
 }
 
@@ -204,22 +153,12 @@ void send_board(struct Server *s, int ci, int opponent)
     struct Client *c = &s->clients[ci];
     struct GameSession *g = &s->games[c->game_index];
     char view[BOARD_SIZE][BOARD_SIZE];
-    const struct Player *player =
-        &g->game.players[opponent ? 1 - c->game_player_index : c->game_player_index];
-    if (opponent)
-    {
-        create_opponent_view(player->board, view);
-    }
-    else
-    {
-        memcpy(view, player->board, sizeof(view));
-    }
-    emit(s, ci, "BOARD_BEGIN %s", opponent ? "OPPONENT" : "OWN");
-    for (int r = 0; r < BOARD_SIZE; ++r)
-    {
-        emit(s, ci, "BOARD_ROW %c %.*s", 'A' + r, BOARD_SIZE, view[r]);
-    }
-    emit(s, ci, "BOARD_END");
+    const struct Player *player = &g->game.players[opponent ? 1-c->game_player_index : c->game_player_index];
+    if (opponent) create_opponent_view(player->board, view);
+    else memcpy(view, player->board, sizeof(view));
+    emit(s, ci, MSG_BOARD_BEGIN " %s", opponent ? "OPPONENT" : "OWN");
+    for (int r = 0; r < BOARD_SIZE; ++r) emit(s, ci, MSG_BOARD_ROW " %c %.*s", 'A'+r, BOARD_SIZE, view[r]);
+    emit(s, ci, MSG_BOARD_END);
 }
 
 static int
@@ -255,25 +194,18 @@ accept_fleet(struct Server *s, int index, int player, const struct Player *fleet
     }
     g->game.players[player] = *fleet;
     int ci = g->client_indices[player];
-    if (automatic)
-    {
-        emit(s, ci, "AUTO_FLEET");
+    if (automatic) {
+        emit(s, ci, MSG_AUTO_FLEET);
         /* Geometry lets a GUI draw separate adjacent ships correctly. */
         for (int j = 0; j < FLEET_SIZE; ++j)
         {
             const struct Ship *ship = &fleet->fleet[j];
-            emit(s,
-                 ci,
-                 "OWN_SHIP %d %c%d %c %d",
-                 j + 1,
-                 'A' + ship->row,
-                 ship->column + 1,
-                 ship->direction == HORIZONTAL ? 'H' : 'V',
-                 ship->length);
+            emit(s, ci, MSG_OWN_SHIP " %d %c%d %c %d", j+1, 'A'+ship->row, ship->column+1,
+                 ship->direction == HORIZONTAL ? 'H' : 'V', ship->length);
         }
         send_board(s, ci, 0);
     }
-    emit(s, ci, "FLEET_READY");
+    emit(s, ci, MSG_FLEET_READY);
     begin_play(s, index);
     return 1;
 }
@@ -293,36 +225,21 @@ static void place_fleet(struct Server *s, int ci, int argc, char **argv)
 {
     struct Client *c = &s->clients[ci];
     struct GameSession *g = &s->games[c->game_index];
-    if (g->playing || all_ships_placed(g->game.players[c->game_player_index].fleet))
-    {
-        emit(s, ci, "ERROR Fleet already accepted");
-        return;
+    if (g->playing || all_ships_placed(g->game.players[c->game_player_index].fleet)) {
+        emit_error(s, ci, ERR_FLEET_ACCEPTED, NULL); return;
     }
-    if (argc != 1 + FLEET_SIZE * 3)
-    {
-        emit(s, ci, "ERROR Use: PLACE_FLEET <id coordinate H|V> repeated five times");
-        return;
-    }
-    struct Player candidate;
-    initialize_player(&candidate);
-    for (int j = 1; j < argc; j += 3)
-    {
+    if (argc != 1 + FLEET_SIZE * 3) { emit_error(s, ci, ERR_BAD_ARGUMENTS, "Use: PLACE_FLEET <id coordinate H|V> repeated five times"); return; }
+    struct Player candidate; initialize_player(&candidate);
+    for (int j = 1; j < argc; j += 3) {
         int row, column, direction;
         if (strlen(argv[j]) != 1 || argv[j][0] < '1' || argv[j][0] > '5' ||
-            !coordinate(argv[j + 1], &row, &column) || strlen(argv[j + 2]) != 1 ||
-            !parse_direction(argv[j + 2], &direction) ||
-            !place_ship(
-                candidate.board, &candidate.fleet[argv[j][0] - '1'], row, column, direction))
-        {
-            emit(s, ci, "ERROR Invalid fleet");
-            return;
+            !coordinate(argv[j+1], &row, &column) || strlen(argv[j+2]) != 1 ||
+            !parse_direction(argv[j+2], &direction) ||
+            !place_ship(candidate.board, &candidate.fleet[argv[j][0]-'1'], row, column, direction)) {
+            emit_error(s, ci, ERR_INVALID_FLEET, NULL); return;
         }
     }
-    if (!all_ships_placed(candidate.fleet))
-    {
-        emit(s, ci, "ERROR Incomplete fleet");
-        return;
-    }
+    if (!all_ships_placed(candidate.fleet)) { emit_error(s, ci, ERR_INCOMPLETE_FLEET, NULL); return; }
     accept_fleet(s, c->game_index, c->game_player_index, &candidate, 0);
 }
 
@@ -349,34 +266,14 @@ static void shoot_command(struct Server *s, int ci, int argc, char **argv)
     int index = c->game_index, actor = c->game_player_index;
     struct GameSession *g = &s->games[index];
     int row, column;
-    if (argc != 2 || !coordinate(argv[1], &row, &column))
-    {
-        emit(s, ci, "ERROR Use: SHOOT <A1-J10>");
-        return;
-    }
-    if (!g->playing)
-    {
-        emit(s, ci, "ERROR Both fleets are not ready");
-        return;
-    }
-    if (g->paused || g->draw_offered_by != -1)
-    {
-        emit(s, ci, "ERROR Game is suspended");
-        return;
-    }
-    if (g->game.current_turn != actor)
-    {
-        emit(s, ci, "ERROR Not your turn");
-        return;
-    }
+    if (argc != 2 || !coordinate(argv[1], &row, &column)) { emit_error(s, ci, ERR_BAD_ARGUMENTS, "Use: SHOOT <A1-J10>"); return; }
+    if (!g->playing) { emit_error(s, ci, ERR_FLEETS_NOT_READY, NULL); return; }
+    if (g->paused || g->draw_offered_by != -1) { emit_error(s, ci, ERR_GAME_SUSPENDED, NULL); return; }
+    if (g->game.current_turn != actor) { emit_error(s, ci, ERR_NOT_YOUR_TURN, NULL); return; }
     struct Game candidate = g->game;
     int result = play_turn(&candidate, row, column);
-    if (result != SHOT_HIT && result != SHOT_MISS)
-    {
-        emit(s, ci, "ERROR Coordinate already shot");
-        return;
-    }
-    int sunk = result == SHOT_HIT ? sunk_ship(&candidate.players[1 - actor], row, column) : -1;
+    if (result != SHOT_HIT && result != SHOT_MISS) { emit_error(s, ci, ERR_ALREADY_SHOT, NULL); return; }
+    int sunk = result == SHOT_HIT ? sunk_ship(&candidate.players[1-actor], row, column) : -1;
     const char *result_text = result == SHOT_HIT ? "HIT" : "MISS";
     char event[160];
     snprintf(event, sizeof(event), "SHOT %d %c%d %s", actor, 'A' + row, column + 1, result_text);
@@ -410,21 +307,14 @@ static void shoot_command(struct Server *s, int ci, int argc, char **argv)
         return;
     }
     g->game = candidate;
-    emit(s, ci, "SHOT_RESULT %c%d %s", 'A' + row, column + 1, result_text);
-    int defender = g->client_indices[1 - actor];
-    emit(s, defender, "OPPONENT_SHOT %c%d %s", 'A' + row, column + 1, result_text);
-    if (sunk >= 0)
-    {
-        const struct Ship *ship = &candidate.players[1 - actor].fleet[sunk];
-        emit(s,
-             ci,
-             "SHIP_SUNK %d %c%d %c %d",
-             sunk + 1,
-             'A' + ship->row,
-             ship->column + 1,
-             ship->direction == HORIZONTAL ? 'H' : 'V',
-             ship->length);
-        emit(s, defender, "YOUR_SHIP_SUNK %d", sunk + 1);
+    emit(s, ci, MSG_SHOT_RESULT " %c%d %s", 'A'+row, column+1, result_text);
+    int defender = g->client_indices[1-actor];
+    emit(s, defender, MSG_OPPONENT_SHOT " %c%d %s", 'A'+row, column+1, result_text);
+    if (sunk >= 0) {
+        const struct Ship *ship = &candidate.players[1-actor].fleet[sunk];
+        emit(s, ci, MSG_SHIP_SUNK " %d %c%d %c %d", sunk+1, 'A'+ship->row, ship->column+1,
+             ship->direction == HORIZONTAL ? 'H' : 'V', ship->length);
+        emit(s, defender, MSG_YOUR_SHIP_SUNK " %d", sunk+1);
     }
     if (g->game.game_over)
     {
@@ -455,111 +345,45 @@ static void resume_timer(struct Server *s, struct GameSession *g)
 void handle_game_command(struct Server *s, int ci, const char *command, int argc, char **argv)
 {
     struct Client *c = &s->clients[ci];
-    if (c->game_index == -1)
-    {
-        emit(s, ci, "ERROR Not in a match");
-        return;
-    }
+    if (c->game_index == -1) { emit_error(s, ci, ERR_NOT_IN_MATCH, NULL); return; }
     int index = c->game_index, p = c->game_player_index;
     struct GameSession *g = &s->games[index];
-    if (!strcmp(command, "PLACE_FLEET"))
-    {
-        place_fleet(s, ci, argc, argv);
-        return;
+    if (!strcmp(command, REQ_PLACE_FLEET)) { place_fleet(s, ci, argc, argv); return; }
+    if (!strcmp(command, REQ_SHOOT)) { shoot_command(s, ci, argc, argv); return; }
+    if (argc != 1) { emit_error(s, ci, ERR_BAD_ARGUMENTS, NULL); return; }
+    if (!strcmp(command, REQ_SHOW_BOARD) || !strcmp(command, REQ_SHOW_OPPONENT)) {
+        send_board(s, ci, !strcmp(command, REQ_SHOW_OPPONENT)); return;
     }
-    if (!strcmp(command, "SHOOT"))
-    {
-        shoot_command(s, ci, argc, argv);
-        return;
-    }
-    if (argc != 1)
-    {
-        emit(s, ci, "ERROR Unexpected arguments");
-        return;
-    }
-    if (!strcmp(command, "SHOW_BOARD") || !strcmp(command, "SHOW_OPPONENT"))
-    {
-        send_board(s, ci, !strcmp(command, "SHOW_OPPONENT"));
-        return;
-    }
-    if (!strcmp(command, "RESIGN"))
-    {
-        finish_match(s, index, 1 - p, "RESIGN");
-        return;
-    }
-    if (!g->playing)
-    {
-        emit(s, ci, "ERROR Both fleets are not ready");
-        return;
-    }
-    if (!strcmp(command, "PAUSE"))
-    {
-        if (g->paused || g->draw_offered_by != -1)
-        {
-            emit(s, ci, "ERROR Game is already suspended");
-            return;
-        }
+    if (!strcmp(command, REQ_RESIGN)) { finish_match(s, index, 1-p, "RESIGN"); return; }
+    if (!g->playing) { emit_error(s, ci, ERR_FLEETS_NOT_READY, NULL); return; }
+    if (!strcmp(command, REQ_PAUSE)) {
+        if (g->paused || g->draw_offered_by != -1) { emit_error(s, ci, ERR_ALREADY_SUSPENDED, NULL); return; }
         /* Freeze at command handling time, not after the disk commit latency. */
         freeze_timer(s, g);
-        if (!record_event(s, index, "PAUSE %d", p))
-        {
-            return;
-        }
-        g->paused = 1;
-        g->paused_by = p;
-        emit_both(s, g, "GAME_PAUSED %s %lld", c->account.username, (long long)g->remaining_ms);
-    }
-    else if (!strcmp(command, "RESUME"))
-    {
-        if (!g->paused || g->paused_by != p)
-        {
-            emit(s, ci, "ERROR Only the player who paused can resume");
-            return;
-        }
-        if (!record_event(s, index, "RESUME %d", p))
-        {
-            return;
-        }
-        g->paused = 0;
-        g->paused_by = -1;
-        emit_both(s, g, "GAME_RESUMED %s", c->account.username);
-        resume_timer(s, g);
-    }
-    else if (!strcmp(command, "DRAW"))
-    {
-        if (g->draw_offered_by != -1)
-        {
-            emit(s, ci, "ERROR Draw offer already pending");
-            return;
-        }
+        if (!record_event(s, index, "PAUSE %d", p)) return;
+        g->paused = 1; g->paused_by = p;
+        emit_both(s, g, MSG_GAME_PAUSED " %s %lld", c->account.username, (long long)g->remaining_ms);
+    } else if (!strcmp(command, REQ_RESUME)) {
+        if (!g->paused || g->paused_by != p) { emit_error(s, ci, ERR_NOT_PAUSER, NULL); return; }
+        if (!record_event(s, index, "RESUME %d", p)) return;
+        g->paused = 0; g->paused_by = -1;
+        emit_both(s, g, MSG_GAME_RESUMED " %s", c->account.username); resume_timer(s, g);
+    } else if (!strcmp(command, REQ_DRAW)) {
+        if (g->draw_offered_by != -1) { emit_error(s, ci, ERR_DRAW_PENDING, NULL); return; }
         freeze_timer(s, g);
         if (!record_event(s, index, "DRAW_OFFER %d", p))
         {
             return;
         }
         g->draw_offered_by = p;
-        emit(s, ci, "DRAW_OFFER_SENT");
-        emit(s, g->client_indices[1 - p], "DRAW_OFFER %s", c->account.username);
-    }
-    else
-    {
-        if (g->draw_offered_by == -1 || g->draw_offered_by == p)
-        {
-            emit(s, ci, "ERROR No draw offer from opponent");
-            return;
-        }
-        if (!strcmp(command, "ACCEPT_DRAW"))
-        {
-            finish_match(s, index, -1, "DRAW_ACCEPTED");
-            return;
-        }
-        if (!record_event(s, index, "DRAW_DECLINED %d", p))
-        {
-            return;
-        }
+        emit(s, ci, MSG_DRAW_OFFER_SENT);
+        emit(s, g->client_indices[1-p], MSG_DRAW_OFFER " %s", c->account.username);
+    } else {
+        if (g->draw_offered_by == -1 || g->draw_offered_by == p) { emit_error(s, ci, ERR_NO_DRAW_OFFER, NULL); return; }
+        if (!strcmp(command, REQ_ACCEPT_DRAW)) { finish_match(s, index, -1, "DRAW_ACCEPTED"); return; }
+        if (!record_event(s, index, "DRAW_DECLINED %d", p)) return;
         g->draw_offered_by = -1;
-        emit_both(s, g, "DRAW_DECLINED %s", c->account.username);
-        resume_timer(s, g);
+        emit_both(s, g, MSG_DRAW_DECLINED " %s", c->account.username); resume_timer(s, g);
     }
 }
 
@@ -593,12 +417,9 @@ void process_deadlines(struct Server *s)
         else if (g->playing && !g->paused && g->draw_offered_by == -1 && now >= g->turn_deadline)
         {
             int p = g->game.current_turn;
-            if (!record_event(s, i, "TIMEOUT %d", p))
-            {
-                continue;
-            }
-            emit_both(s, g, "TURN_TIMEOUT %s", s->clients[g->client_indices[p]].account.username);
-            g->game.current_turn = 1 - p;
+            if (!record_event(s, i, "TIMEOUT %d", p)) continue;
+            emit_both(s, g, MSG_TURN_TIMEOUT " %s", s->clients[g->client_indices[p]].account.username);
+            g->game.current_turn = 1-p;
             g->turn_deadline = server_now(s) + TURN_MS;
             announce_turn(s, g);
         }

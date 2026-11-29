@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "account.h"
 #include "game.h"
+#include "messages.h"
 #include "storage.h"
 
 #define MESSAGE_SIZE 256
@@ -73,6 +74,8 @@ int64_t server_now(struct Server *server);
 int server_random(void *context, uint32_t *value);
 void emit(struct Server *server, int client, const char *format, ...);
 void emit_both(struct Server *server, struct GameSession *game, const char *format, ...);
+/* Sends "ERROR <code> <text>"; a NULL detail uses error_text(code). */
+void emit_error(struct Server *server, int client, enum ErrorCode code, const char *detail);
 int find_online_client(struct Server *server, const char *username);
 void cancel_challenges(struct Server *server, int client);
 void cancel_rematches(struct Server *server, int client);
