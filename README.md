@@ -178,19 +178,27 @@ narrower than the rubric's wording about updates after every match.
 
 ## Implementation map
 
-| File | Responsibility |
+For the rules of Battleship, start with `src/game/game.h`. To follow an online
+turn, start at `process_message` in `src/server/server_commands.c`. It routes
+`SHOOT` to `server_game.c`, which applies the board rules, records the event,
+and queues responses for both clients.
+
+| Location | Responsibility |
 | --- | --- |
-| `server.c` | Nonblocking `select()` loop, deadlines, shutdown and database lock |
-| `server.h`, `server_state.c` | Shared context, clients, queue, matchmaking and cleanup |
-| `server_connection.c` | TCP framing, bounded output buffers and partial writes |
-| `server_commands.c` | Authentication, lobby, challenges and command dispatch |
-| `server_game.c` | Shared match lifecycle, fleet submission, actions and timers |
-| `fleet.c` | Randomized backtracking fleet generator |
-| `storage.c`, `storage.h` | SQLite schema, events, transactions, Elo and recovery |
-| `account.c`, `account.h` | Account registration and salted password verification |
-| `server_queries.c` | History, replay, stats and leaderboard |
-| `game.c`, `game.h` | Board rules, placement validation and shot outcomes |
-| `client.c`, `protocol.c` | Terminal client and its line I/O helpers |
+| `src/game/` | Board state, placement, shooting and win conditions |
+| `src/local/` | Local two-player terminal game |
+| `src/client/` | TCP terminal client, message display and line I/O |
+| `src/protocol/messages.h` | Request names, response names and error codes shared by client and server |
+| `src/storage/` | SQLite schema, accounts, match records, replay events and rating updates |
+| `src/server/server.c`, `server_connection.c` | Socket event loop, connection handling and TCP framing |
+| `src/server/server_commands.c` | Command parsing, authentication and dispatch |
+| `src/server/server_lobby.c`, `server_state.c` | Lobby commands, challenges, connected clients and matchmaking |
+| `src/server/server_match.c` | Starting, recording, finishing and aborting matches |
+| `src/server/server_game.c`, `fleet.c` | In-match commands, deadlines and automatic fleet placement |
+| `src/server/server_queries.c` | Stats, history, replay and leaderboard responses |
+| `tests/` | C unit tests and TCP integration tests |
+
+Run `make format` with clang-format 18 to apply the repository's C style.
 
 Match events are committed before actions are acknowledged. Final outcome and
 both rating updates commit together, once per match. If a match write fails,

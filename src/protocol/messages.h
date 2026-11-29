@@ -112,7 +112,8 @@
 
 /* Error codes: 1xx malformed line, 2xx account, 3xx lobby, 4xx match,
  * 5xx records, 6xx server resources. */
-enum ErrorCode {
+enum ErrorCode
+{
     ERR_UNKNOWN_COMMAND = 100,
     ERR_BAD_ARGUMENTS = 101,
     ERR_INVALID_MESSAGE = 102,
@@ -150,39 +151,72 @@ enum ErrorCode {
 /* Default text sent after the code; a caller may send a more specific one. */
 static inline const char *error_text(enum ErrorCode code)
 {
-    switch (code) {
-    case ERR_UNKNOWN_COMMAND: return "Unknown command";
-    case ERR_BAD_ARGUMENTS: return "Unexpected arguments";
-    case ERR_INVALID_MESSAGE: return "Invalid or oversized message";
-    case ERR_LOGIN_REQUIRED: return "Login required";
-    case ERR_ALREADY_LOGGED_IN: return "Already logged in";
-    case ERR_CREDENTIAL_FORMAT: return "Invalid username or password format";
-    case ERR_BAD_CREDENTIALS: return "Invalid username or password";
-    case ERR_USERNAME_TAKEN: return "Username already exists";
-    case ERR_ACCOUNT_ONLINE: return "Account already online";
-    case ERR_ALREADY_IN_MATCH: return "Already in a match";
-    case ERR_PLAYER_UNAVAILABLE: return "Player is not available";
-    case ERR_CHALLENGE_PENDING: return "Challenge already pending";
-    case ERR_NO_CHALLENGE: return "No matching challenge";
-    case ERR_NO_PREVIOUS_OPPONENT: return "No previous opponent available";
-    case ERR_REMATCH_PENDING: return "Rematch request already pending";
-    case ERR_NO_REMATCH: return "No rematch request";
-    case ERR_NOT_IN_MATCH: return "Not in a match";
-    case ERR_FLEETS_NOT_READY: return "Both fleets are not ready";
-    case ERR_FLEET_ACCEPTED: return "Fleet already accepted";
-    case ERR_INVALID_FLEET: return "Invalid fleet";
-    case ERR_INCOMPLETE_FLEET: return "Incomplete fleet";
-    case ERR_NOT_YOUR_TURN: return "Not your turn";
-    case ERR_ALREADY_SHOT: return "Coordinate already shot";
-    case ERR_GAME_SUSPENDED: return "Game is suspended";
-    case ERR_ALREADY_SUSPENDED: return "Game is already suspended";
-    case ERR_NOT_PAUSER: return "Only the player who paused can resume";
-    case ERR_DRAW_PENDING: return "Draw offer already pending";
-    case ERR_NO_DRAW_OFFER: return "No draw offer from opponent";
-    case ERR_REPLAY_UNAVAILABLE: return "Replay unavailable";
-    case ERR_SERVER_FULL: return "Server full";
-    case ERR_GAME_CAPACITY: return "Server game capacity reached";
-    case ERR_STORAGE: return "Storage unavailable";
+    switch (code)
+    {
+    case ERR_UNKNOWN_COMMAND:
+        return "Unknown command";
+    case ERR_BAD_ARGUMENTS:
+        return "Unexpected arguments";
+    case ERR_INVALID_MESSAGE:
+        return "Invalid or oversized message";
+    case ERR_LOGIN_REQUIRED:
+        return "Login required";
+    case ERR_ALREADY_LOGGED_IN:
+        return "Already logged in";
+    case ERR_CREDENTIAL_FORMAT:
+        return "Invalid username or password format";
+    case ERR_BAD_CREDENTIALS:
+        return "Invalid username or password";
+    case ERR_USERNAME_TAKEN:
+        return "Username already exists";
+    case ERR_ACCOUNT_ONLINE:
+        return "Account already online";
+    case ERR_ALREADY_IN_MATCH:
+        return "Already in a match";
+    case ERR_PLAYER_UNAVAILABLE:
+        return "Player is not available";
+    case ERR_CHALLENGE_PENDING:
+        return "Challenge already pending";
+    case ERR_NO_CHALLENGE:
+        return "No matching challenge";
+    case ERR_NO_PREVIOUS_OPPONENT:
+        return "No previous opponent available";
+    case ERR_REMATCH_PENDING:
+        return "Rematch request already pending";
+    case ERR_NO_REMATCH:
+        return "No rematch request";
+    case ERR_NOT_IN_MATCH:
+        return "Not in a match";
+    case ERR_FLEETS_NOT_READY:
+        return "Both fleets are not ready";
+    case ERR_FLEET_ACCEPTED:
+        return "Fleet already accepted";
+    case ERR_INVALID_FLEET:
+        return "Invalid fleet";
+    case ERR_INCOMPLETE_FLEET:
+        return "Incomplete fleet";
+    case ERR_NOT_YOUR_TURN:
+        return "Not your turn";
+    case ERR_ALREADY_SHOT:
+        return "Coordinate already shot";
+    case ERR_GAME_SUSPENDED:
+        return "Game is suspended";
+    case ERR_ALREADY_SUSPENDED:
+        return "Game is already suspended";
+    case ERR_NOT_PAUSER:
+        return "Only the player who paused can resume";
+    case ERR_DRAW_PENDING:
+        return "Draw offer already pending";
+    case ERR_NO_DRAW_OFFER:
+        return "No draw offer from opponent";
+    case ERR_REPLAY_UNAVAILABLE:
+        return "Replay unavailable";
+    case ERR_SERVER_FULL:
+        return "Server full";
+    case ERR_GAME_CAPACITY:
+        return "Server game capacity reached";
+    case ERR_STORAGE:
+        return "Storage unavailable";
     }
     return "Unknown error";
 }

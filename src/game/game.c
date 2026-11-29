@@ -14,12 +14,11 @@ void initialize_board(char board[BOARD_SIZE][BOARD_SIZE])
 
 void initialize_fleet(struct Ship fleet[FLEET_SIZE])
 {
-    struct Ship default_fleet[FLEET_SIZE] = {
-        {"Carrier", 5, -1, -1, HORIZONTAL, 0},
-        {"Battleship", 4, -1, -1, HORIZONTAL, 0},
-        {"Cruiser", 3, -1, -1, HORIZONTAL, 0},
-        {"Submarine", 3, -1, -1, HORIZONTAL, 0},
-        {"Destroyer", 2, -1, -1, HORIZONTAL, 0}};
+    struct Ship default_fleet[FLEET_SIZE] = {{"Carrier", 5, -1, -1, HORIZONTAL, 0},
+                                             {"Battleship", 4, -1, -1, HORIZONTAL, 0},
+                                             {"Cruiser", 3, -1, -1, HORIZONTAL, 0},
+                                             {"Submarine", 3, -1, -1, HORIZONTAL, 0},
+                                             {"Destroyer", 2, -1, -1, HORIZONTAL, 0}};
 
     for (int i = 0; i < FLEET_SIZE; i++)
     {
@@ -79,9 +78,8 @@ void print_board(const char board[BOARD_SIZE][BOARD_SIZE])
     }
 }
 
-void create_opponent_view(
-    const char opponent_board[BOARD_SIZE][BOARD_SIZE],
-    char view[BOARD_SIZE][BOARD_SIZE])
+void create_opponent_view(const char opponent_board[BOARD_SIZE][BOARD_SIZE],
+                          char view[BOARD_SIZE][BOARD_SIZE])
 {
     for (int row = 0; row < BOARD_SIZE; row++)
     {
@@ -110,8 +108,7 @@ int parse_coordinate(const char *text, int *row, int *column)
         return 0;
     }
 
-    if (sscanf(text, " %c%d %c",
-               &row_letter, &column_number, &extra_character) != 2)
+    if (sscanf(text, " %c%d %c", &row_letter, &column_number, &extra_character) != 2)
     {
         return 0;
     }
@@ -121,8 +118,7 @@ int parse_coordinate(const char *text, int *row, int *column)
         row_letter = row_letter - ('a' - 'A');
     }
 
-    if (row_letter < 'A' || row_letter > 'J' ||
-        column_number < 1 || column_number > BOARD_SIZE)
+    if (row_letter < 'A' || row_letter > 'J' || column_number < 1 || column_number > BOARD_SIZE)
     {
         return 0;
     }
@@ -199,10 +195,8 @@ int can_place_ship(const char board[BOARD_SIZE][BOARD_SIZE],
                    int column,
                    int direction)
 {
-    if (ship == NULL ||
-        ship->length <= 0 || ship->length > BOARD_SIZE ||
-        (direction != HORIZONTAL && direction != VERTICAL) ||
-        row < 0 || row >= BOARD_SIZE ||
+    if (ship == NULL || ship->length <= 0 || ship->length > BOARD_SIZE ||
+        (direction != HORIZONTAL && direction != VERTICAL) || row < 0 || row >= BOARD_SIZE ||
         column < 0 || column >= BOARD_SIZE)
     {
         return 0;
@@ -236,14 +230,10 @@ int can_place_ship(const char board[BOARD_SIZE][BOARD_SIZE],
     return 1;
 }
 
-int place_ship(char board[BOARD_SIZE][BOARD_SIZE],
-               struct Ship *ship,
-               int row,
-               int column,
-               int direction)
+int place_ship(
+    char board[BOARD_SIZE][BOARD_SIZE], struct Ship *ship, int row, int column, int direction)
 {
-    if (ship == NULL || ship->placed ||
-        !can_place_ship(board, ship, row, column, direction))
+    if (ship == NULL || ship->placed || !can_place_ship(board, ship, row, column, direction))
     {
         return 0;
     }
@@ -275,14 +265,12 @@ int place_ship(char board[BOARD_SIZE][BOARD_SIZE],
 
 int shoot(char board[BOARD_SIZE][BOARD_SIZE], int row, int column)
 {
-    if (row < 0 || row >= BOARD_SIZE ||
-        column < 0 || column >= BOARD_SIZE)
+    if (row < 0 || row >= BOARD_SIZE || column < 0 || column >= BOARD_SIZE)
     {
         return SHOT_OUT_OF_BOUNDS;
     }
 
-    if (board[row][column] == HIT_CELL ||
-        board[row][column] == MISS_CELL)
+    if (board[row][column] == HIT_CELL || board[row][column] == MISS_CELL)
     {
         return SHOT_ALREADY_TAKEN;
     }
@@ -297,8 +285,7 @@ int shoot(char board[BOARD_SIZE][BOARD_SIZE], int row, int column)
     return SHOT_MISS;
 }
 
-int is_ship_sunk(const char board[BOARD_SIZE][BOARD_SIZE],
-                 const struct Ship *ship)
+int is_ship_sunk(const char board[BOARD_SIZE][BOARD_SIZE], const struct Ship *ship)
 {
     if (ship == NULL || !ship->placed)
     {
@@ -328,8 +315,7 @@ int is_ship_sunk(const char board[BOARD_SIZE][BOARD_SIZE],
     return 1;
 }
 
-int all_ships_sunk(const char board[BOARD_SIZE][BOARD_SIZE],
-                   const struct Ship fleet[FLEET_SIZE])
+int all_ships_sunk(const char board[BOARD_SIZE][BOARD_SIZE], const struct Ship fleet[FLEET_SIZE])
 {
     for (int i = 0; i < FLEET_SIZE; i++)
     {
@@ -344,8 +330,7 @@ int all_ships_sunk(const char board[BOARD_SIZE][BOARD_SIZE],
 
 int play_turn(struct Game *game, int row, int column)
 {
-    if (game == NULL ||
-        game->current_turn < 0 || game->current_turn >= PLAYER_COUNT)
+    if (game == NULL || game->current_turn < 0 || game->current_turn >= PLAYER_COUNT)
     {
         return PLAY_INVALID_GAME;
     }
@@ -369,8 +354,7 @@ int play_turn(struct Game *game, int row, int column)
         return result;
     }
 
-    if (all_ships_sunk(game->players[defender].board,
-                       game->players[defender].fleet))
+    if (all_ships_sunk(game->players[defender].board, game->players[defender].fleet))
     {
         game->game_over = 1;
         game->winner = attacker;

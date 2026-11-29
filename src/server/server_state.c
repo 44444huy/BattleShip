@@ -83,13 +83,21 @@ void emit_both(struct Server *server, struct GameSession *game, const char *form
     va_start(args, format);
     int n = vsnprintf(line, sizeof(line), format, args);
     va_end(args);
-    if (n < 0 || n >= MESSAGE_SIZE) return;
-    for (int p = 0; p < 2; ++p) emit(server, game->client_indices[p], "%s", line);
+    if (n < 0 || n >= MESSAGE_SIZE)
+    {
+        return;
+    }
+    for (int p = 0; p < 2; ++p)
+    {
+        emit(server, game->client_indices[p], "%s", line);
+    }
 }
+
 void emit_error(struct Server *server, int client, enum ErrorCode code, const char *detail)
 {
     emit(server, client, MSG_ERROR " %d %s", (int)code, detail ? detail : error_text(code));
 }
+
 int find_online_client(struct Server *server, const char *username)
 {
     for (int i = 0; i < MAX_CLIENTS; ++i)

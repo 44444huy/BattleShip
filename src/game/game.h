@@ -51,9 +51,8 @@ void initialize_fleet(struct Ship fleet[FLEET_SIZE]);
 void initialize_player(struct Player *player);
 void initialize_game(struct Game *game);
 void print_board(const char board[BOARD_SIZE][BOARD_SIZE]);
-void create_opponent_view(
-    const char opponent_board[BOARD_SIZE][BOARD_SIZE],
-    char view[BOARD_SIZE][BOARD_SIZE]);
+void create_opponent_view(const char opponent_board[BOARD_SIZE][BOARD_SIZE],
+                          char view[BOARD_SIZE][BOARD_SIZE]);
 int parse_coordinate(const char *text, int *row, int *column);
 int parse_direction(const char *text, int *direction);
 int all_ships_placed(const struct Ship fleet[FLEET_SIZE]);
@@ -63,16 +62,11 @@ int can_place_ship(const char board[BOARD_SIZE][BOARD_SIZE],
                    int row,
                    int column,
                    int direction);
-int place_ship(char board[BOARD_SIZE][BOARD_SIZE],
-               struct Ship *ship,
-               int row,
-               int column,
-               int direction);
+int place_ship(
+    char board[BOARD_SIZE][BOARD_SIZE], struct Ship *ship, int row, int column, int direction);
 int shoot(char board[BOARD_SIZE][BOARD_SIZE], int row, int column);
-int is_ship_sunk(const char board[BOARD_SIZE][BOARD_SIZE],
-                 const struct Ship *ship);
-int all_ships_sunk(const char board[BOARD_SIZE][BOARD_SIZE],
-                   const struct Ship fleet[FLEET_SIZE]);
+int is_ship_sunk(const char board[BOARD_SIZE][BOARD_SIZE], const struct Ship *ship);
+int all_ships_sunk(const char board[BOARD_SIZE][BOARD_SIZE], const struct Ship fleet[FLEET_SIZE]);
 int play_turn(struct Game *game, int row, int column);
 
 #endif

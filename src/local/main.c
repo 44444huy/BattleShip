@@ -16,8 +16,7 @@ int setup_player(struct Player *player, int player_number)
             int direction;
 
             print_board(player->board);
-            printf("\nPlace %s (length %d).\n",
-                   player->fleet[i].name, player->fleet[i].length);
+            printf("\nPlace %s (length %d).\n", player->fleet[i].name, player->fleet[i].length);
             printf("Starting coordinate (A1-J10): ");
 
             if (fgets(input, sizeof(input), stdin) == NULL)
@@ -44,8 +43,7 @@ int setup_player(struct Player *player, int player_number)
                 continue;
             }
 
-            if (!place_ship(player->board, &player->fleet[i],
-                            row, column, direction))
+            if (!place_ship(player->board, &player->fleet[i], row, column, direction))
             {
                 printf("The ship does not fit or overlaps another ship. "
                        "Try again.\n\n");
@@ -77,8 +75,7 @@ int main(void)
     char input[100];
     initialize_game(&game);
 
-    if (!setup_player(&game.players[0], 1) ||
-        !setup_player(&game.players[1], 2))
+    if (!setup_player(&game.players[0], 1) || !setup_player(&game.players[1], 2))
     {
         printf("\nInput ended during fleet setup.\n");
         return 0;

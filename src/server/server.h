@@ -93,6 +93,8 @@ int generate_random_fleet(struct Player *player, ServerRandom random, void *cont
 void handle_game_command(
     struct Server *server, int client, const char *command, int argc, char **argv);
 void send_board(struct Server *server, int client, int opponent);
+void handle_lobby_command(
+    struct Server *server, int client, const char *command, int argc, char **argv);
 void process_message(struct Server *server, int client, const char *message);
 void send_query(struct Server *server, int client, const char *command, int argc, char **argv);
 void accept_new_client(struct Server *server, int listen_fd);

@@ -9,8 +9,7 @@ int send_all(int fd, const char *data, size_t length)
 
     while (total_sent < length)
     {
-        ssize_t sent = send(fd, data + total_sent,
-                            length - total_sent, MSG_NOSIGNAL);
+        ssize_t sent = send(fd, data + total_sent, length - total_sent, MSG_NOSIGNAL);
 
         if (sent < 0)
         {

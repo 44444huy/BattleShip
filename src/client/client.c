@@ -88,8 +88,7 @@ static void show_message(const char *line)
     }
     else if (strcmp(name, MSG_FLEET_BEGIN) == 0)
     {
-        printf("Place %s ships within %d s, all in one PLACE_FLEET line:\n",
-               a, atoi(b) / 1000);
+        printf("Place %s ships within %d s, all in one PLACE_FLEET line:\n", a, atoi(b) / 1000);
     }
     else if (strcmp(name, MSG_FLEET_SHIP) == 0)
     {
@@ -137,8 +136,7 @@ static void show_message(const char *line)
     }
     else if (strcmp(name, MSG_GAME_RESULT) == 0 && fields == 5)
     {
-        printf("Result: %s (%s), match #%s, rating %s (%+d).\n",
-               a, b, c, d, atoi(e));
+        printf("Result: %s (%s), match #%s, rating %s (%+d).\n", a, b, c, d, atoi(e));
     }
     else if (strcmp(name, MSG_MATCH_ABORTED) == 0)
     {
@@ -146,8 +144,7 @@ static void show_message(const char *line)
     }
     else if (strcmp(name, MSG_CHALLENGE_FROM) == 0)
     {
-        printf("%s challenges you: ACCEPT_CHALLENGE %s or DECLINE_CHALLENGE %s\n",
-               a, a, a);
+        printf("%s challenges you: ACCEPT_CHALLENGE %s or DECLINE_CHALLENGE %s\n", a, a, a);
     }
     else if (strcmp(name, MSG_REMATCH_REQUEST) == 0)
     {
