@@ -2,6 +2,8 @@
 
 Mỗi người chơi mở một ứng dụng BattleShip trên máy mình. Ứng dụng nhận thao tác, gửi lệnh cho server và vẽ lại màn hình khi nhận dữ liệu mới. Tài liệu này đi từ vị trí của GUI trong hệ thống đến cách các phần trong một client phối hợp để xử lý một phát bắn.
 
+Xem [kiến trúc toàn hệ thống BattleShip](../ARCHITECTURE.md) để theo dõi vai trò của cả hai loại client, server C và SQLite.
+
 ## 1. Vị trí của GUI trong hệ thống
 
 ```mermaid

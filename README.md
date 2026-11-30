@@ -2,6 +2,8 @@
 
 A two-player Battleship game written in C with a TCP client-server model.
 
+See the [system architecture](ARCHITECTURE.md) for how the clients, server and database work together.
+
 ## Build
 
 Build in Linux or WSL. On Debian/Ubuntu, install the compiler, SQLite and
