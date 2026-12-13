@@ -218,6 +218,9 @@ static void test_challenges(void)
     for (int i = 0; i < MAX_GAMES; i++)
     {
         s->games[i].active = s->games[i].playing = s->games[i].paused = 1;
+        s->games[i].draw_offered_by = -1;
+        s->games[i].pause_deadline = now + PAUSE_MS;
+        s->games[i].match_deadline = now + MATCH_MS;
         s->games[i].client_indices[0] = 4;
         s->games[i].client_indices[1] = 5;
     }
@@ -308,7 +311,7 @@ static void test_timers(void)
     now += 5000;
     process_message(s, 0, "PAUSE");
     CHECK(g->paused && g->remaining_ms == 25000);
-    now += 900000;
+    now += 1000;
     process_deadlines(s);
     CHECK(g->game.current_turn == 0);
     process_message(s, 1, "RESUME");
@@ -324,11 +327,18 @@ static void test_timers(void)
     CHECK(g->remaining_ms == 24000);
     process_message(s, 1, "DRAW");
     CHECK(g->draw_offered_by == 0);
-    now += 800000;
+    now = g->draw_deadline;
     process_deadlines(s);
-    CHECK(g->active);
-    process_message(s, 1, "DECLINE_DRAW");
-    CHECK(g->turn_deadline == now + 24000);
+    CHECK(g->active && g->draw_offered_by == -1 && g->turn_deadline == now + 24000);
+    CHECK(contains(s, 1, "DRAW_EXPIRED"));
+    process_message(s, 0, "PAUSE");
+    CHECK(!g->paused);
+    process_message(s, 1, "PAUSE");
+    CHECK(g->paused && next_wakeup_ms(s) == PAUSE_MS);
+    now = g->pause_deadline;
+    process_deadlines(s);
+    CHECK(!g->paused && g->turn_deadline == now + 24000);
+    CHECK(contains(s, 0, "GAME_PAUSE_EXPIRED"));
     for (int n = 0; n < 8; n++)
     {
         clear_output(s);
@@ -337,9 +347,21 @@ static void test_timers(void)
         CHECK(g->active);
     }
     process_message(s, 0, "DRAW");
-    process_message(s, 1, "ACCEPT_DRAW");
+    process_message(s, 1, "DECLINE_DRAW");
+    process_message(s, 0, "DRAW");
+    CHECK(g->draw_offered_by == -1 && contains(s, 0, "Draw offer limit reached"));
+    process_message(s, 1, "DRAW");
+    process_message(s, 0, "ACCEPT_DRAW");
     CHECK(!g->active && s->clients[0].account.rating == 1000);
     CHECK(scalar(s, "SELECT COUNT(*) FROM matches WHERE reason='DRAW_ACCEPTED'") == 1);
+    manual_game(s, MATCHMAKING_MATCH);
+    g = &s->games[s->clients[0].game_index];
+    now = g->match_deadline - 1;
+    process_message(s, 0, "PAUSE");
+    CHECK(g->paused && next_wakeup_ms(s) == 1);
+    now = g->match_deadline;
+    process_message(s, 0, "RESUME");
+    CHECK(!g->active && contains(s, 0, "GAME_RESULT DRAW MATCH_TIMEOUT"));
     destroy(s);
 }
 
@@ -448,11 +470,16 @@ static void test_pagination_and_validation(void)
     snprintf(query, sizeof(query), "REPLAY %lld", id);
     process_message(s, 0, query);
     CHECK(contains(s, 0, "ERROR 500 Replay unavailable"));
-    for (int i = 0; i < 110; i++)
+    for (const char *row = "BDFHJ"; *row; ++row)
     {
-        now = g->turn_deadline;
-        process_deadlines(s);
-        clear_output(s);
+        for (int column = 1; column <= BOARD_SIZE; ++column)
+        {
+            char shot[32];
+            snprintf(shot, sizeof(shot), "SHOOT %c%d", *row, column);
+            process_message(s, 0, shot);
+            process_message(s, 1, shot);
+            clear_output(s);
+        }
     }
     process_message(s, 0, "RESIGN");
     clear_output(s);

@@ -33,7 +33,9 @@ static void begin_play(struct Server *s, int index)
     }
     g->playing = 1;
     g->remaining_ms = TURN_MS;
-    g->turn_deadline = server_now(s) + TURN_MS;
+    int64_t now = server_now(s);
+    g->turn_deadline = now + TURN_MS;
+    g->match_deadline = now + MATCH_MS;
     emit_both(s, g, MSG_GAME_READY);
     announce_turn(s, g);
 }
@@ -292,6 +294,26 @@ static void resume_timer(struct Server *s, struct GameSession *g)
     }
 }
 
+static void resume_game(struct Server *s, int index, int player, int expired)
+{
+    struct GameSession *g = &s->games[index];
+    if (!record_event(s, index, "RESUME %d", player))
+    {
+        return;
+    }
+    g->paused = 0;
+    g->paused_by = -1;
+    if (expired)
+    {
+        emit_both(s, g, MSG_GAME_PAUSE_EXPIRED);
+    }
+    else
+    {
+        emit_both(s, g, MSG_GAME_RESUMED " %s", s->clients[g->client_indices[player]].account.username);
+    }
+    resume_timer(s, g);
+}
+
 void handle_game_command(struct Server *s, int ci, const char *command, int argc, char **argv)
 {
     struct Client *c = &s->clients[ci];
@@ -339,6 +361,12 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
             emit_error(s, ci, ERR_ALREADY_SUSPENDED, NULL);
             return;
         }
+        if (g->pause_used[p])
+        {
+            emit_error(s, ci, ERR_ALREADY_SUSPENDED, "Pause already used this match");
+            return;
+        }
+        g->pause_deadline = server_now(s) + PAUSE_MS;
         /* Freeze at command handling time, not after the disk commit latency. */
         freeze_timer(s, g);
         if (!record_event(s, index, "PAUSE %d", p))
@@ -347,6 +375,7 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
         }
         g->paused = 1;
         g->paused_by = p;
+        g->pause_used[p] = 1;
         emit_both(
             s, g, MSG_GAME_PAUSED " %s %lld", c->account.username, (long long)g->remaining_ms);
     }
@@ -357,14 +386,7 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
             emit_error(s, ci, ERR_NOT_PAUSER, NULL);
             return;
         }
-        if (!record_event(s, index, "RESUME %d", p))
-        {
-            return;
-        }
-        g->paused = 0;
-        g->paused_by = -1;
-        emit_both(s, g, MSG_GAME_RESUMED " %s", c->account.username);
-        resume_timer(s, g);
+        resume_game(s, index, p, 0);
     }
     else if (!strcmp(command, REQ_DRAW))
     {
@@ -373,12 +395,19 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
             emit_error(s, ci, ERR_DRAW_PENDING, NULL);
             return;
         }
+        if (g->draw_offers[p] >= MAX_DRAW_OFFERS)
+        {
+            emit_error(s, ci, ERR_DRAW_PENDING, "Draw offer limit reached");
+            return;
+        }
+        g->draw_deadline = server_now(s) + DRAW_OFFER_MS;
         freeze_timer(s, g);
         if (!record_event(s, index, "DRAW_OFFER %d", p))
         {
             return;
         }
         g->draw_offered_by = p;
+        ++g->draw_offers[p];
         emit(s, ci, MSG_DRAW_OFFER_SENT);
         emit(s, g->client_indices[1 - p], MSG_DRAW_OFFER " %s", c->account.username);
     }
@@ -413,6 +442,29 @@ void process_deadlines(struct Server *s)
         if (!g->active)
         {
             continue;
+        }
+        if (g->playing && now >= g->match_deadline)
+        {
+            finish_match(s, i, -1, "MATCH_TIMEOUT");
+            continue;
+        }
+        if (g->paused && now >= g->pause_deadline)
+        {
+            resume_game(s, i, g->paused_by, 1);
+            if (!g->active)
+            {
+                continue;
+            }
+        }
+        if (g->draw_offered_by != -1 && now >= g->draw_deadline)
+        {
+            if (!record_event(s, i, "DRAW_EXPIRED %d", g->draw_offered_by))
+            {
+                continue;
+            }
+            g->draw_offered_by = -1;
+            emit_both(s, g, MSG_DRAW_EXPIRED);
+            resume_timer(s, g);
         }
         if (!g->playing && now >= g->placement_deadline)
         {
@@ -461,11 +513,27 @@ int64_t next_wakeup_ms(struct Server *s)
     for (int i = 0; i < MAX_GAMES; ++i)
     {
         struct GameSession *g = &s->games[i];
-        if (!g->active || (g->playing && (g->paused || g->draw_offered_by != -1)))
+        if (!g->active)
         {
             continue;
         }
-        int64_t left = (g->playing ? g->turn_deadline : g->placement_deadline) - now;
+        int64_t deadline = g->playing ? g->match_deadline : g->placement_deadline;
+        if (g->playing)
+        {
+            if (g->paused && g->pause_deadline < deadline)
+            {
+                deadline = g->pause_deadline;
+            }
+            if (g->draw_offered_by != -1 && g->draw_deadline < deadline)
+            {
+                deadline = g->draw_deadline;
+            }
+            if (!g->paused && g->draw_offered_by == -1 && g->turn_deadline < deadline)
+            {
+                deadline = g->turn_deadline;
+            }
+        }
+        int64_t left = deadline - now;
         if (left < 0)
         {
             left = 0;

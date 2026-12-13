@@ -82,6 +82,17 @@ static void challenge(struct Server *s, int ci, const char *command, const char 
         emit(s, target, MSG_CHALLENGE_FROM " %s", c->account.username);
         emit(s, ci, MSG_CHALLENGE_SENT " %s", username);
     }
+    else if (!strcmp(command, REQ_WITHDRAW_CHALLENGE))
+    {
+        if (!other->challenges_from[ci])
+        {
+            emit_error(s, ci, ERR_NO_CHALLENGE, "No outgoing challenge");
+            return;
+        }
+        other->challenges_from[ci] = 0;
+        emit(s, target, MSG_CHALLENGE_CANCELLED " %s", c->account.username);
+        emit(s, ci, MSG_WITHDRAW_CHALLENGE_OK " %s", username);
+    }
     else
     {
         if (!c->challenges_from[target])
@@ -130,6 +141,17 @@ static void rematch(struct Server *s, int ci, const char *command)
         emit(s, other_index, MSG_REMATCH_REQUEST " %s", c->account.username);
         emit(s, ci, MSG_REMATCH_SENT " %s", other->account.username);
     }
+    else if (!strcmp(command, REQ_WITHDRAW_REMATCH))
+    {
+        if (other->rematch_from != ci)
+        {
+            emit_error(s, ci, ERR_NO_REMATCH, "No outgoing rematch");
+            return;
+        }
+        other->rematch_from = -1;
+        emit(s, other_index, MSG_REMATCH_CANCELLED " %s", c->account.username);
+        emit(s, ci, MSG_WITHDRAW_REMATCH_OK " %s", other->account.username);
+    }
     else
     {
         if (c->rematch_from != other_index)
@@ -157,7 +179,7 @@ void handle_lobby_command(struct Server *s, int ci, const char *command, int arg
 {
     struct Client *c = &s->clients[ci];
     if (!strcmp(command, REQ_CHALLENGE) || !strcmp(command, REQ_ACCEPT_CHALLENGE) ||
-        !strcmp(command, REQ_DECLINE_CHALLENGE))
+        !strcmp(command, REQ_DECLINE_CHALLENGE) || !strcmp(command, REQ_WITHDRAW_CHALLENGE))
     {
         if (argc != 2)
         {
@@ -210,7 +232,7 @@ void handle_lobby_command(struct Server *s, int ci, const char *command, int arg
         lists(s, ci, command);
     }
     else if (!strcmp(command, REQ_REMATCH) || !strcmp(command, REQ_ACCEPT_REMATCH) ||
-             !strcmp(command, REQ_DECLINE_REMATCH))
+             !strcmp(command, REQ_DECLINE_REMATCH) || !strcmp(command, REQ_WITHDRAW_REMATCH))
     {
         rematch(s, ci, command);
     }

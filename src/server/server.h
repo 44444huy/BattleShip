@@ -14,6 +14,10 @@
 #define MAX_GAMES (MAX_CLIENTS / 2)
 #define TURN_MS 30000
 #define PLACEMENT_MS 120000
+#define MATCH_MS (20 * 60 * 1000)
+#define PAUSE_MS 30000
+#define DRAW_OFFER_MS 30000
+#define MAX_DRAW_OFFERS 2
 
 enum MatchSource
 {
@@ -48,6 +52,8 @@ struct GameSession
     int draw_offered_by, paused, paused_by;
     /* Monotonic deadlines; remaining_ms is saved while play is suspended. */
     int64_t started_at, placement_deadline, turn_deadline, remaining_ms;
+    int pause_used[PLAYER_COUNT], draw_offers[PLAYER_COUNT];
+    int64_t match_deadline, pause_deadline, draw_deadline;
     struct Game game;
 };
 
