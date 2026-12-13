@@ -145,6 +145,7 @@ int start_match(struct Server *s, int first, int second, enum MatchSource source
         struct Client *c = &s->clients[ci];
         c->ready = 0;
         c->game_index = index;
+        c->last_message_ms = g->started_at;
         c->game_player_index = p;
         if (source == MATCHMAKING_MATCH)
         {

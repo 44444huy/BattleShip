@@ -13,6 +13,9 @@
 /* Requests: client -> server */
 #define REQ_HELLO "HELLO"
 #define REQ_PING "PING"
+#define HEARTBEAT_ARG "HEARTBEAT"
+#define HEARTBEAT_INTERVAL_MS 15000
+#define HEARTBEAT_TIMEOUT_MS 45000
 #define REQ_QUIT "QUIT"
 #define REQ_REGISTER "REGISTER"
 #define REQ_LOGIN "LOGIN"

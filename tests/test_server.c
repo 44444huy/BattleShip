@@ -482,8 +482,37 @@ static void test_pagination_and_validation(void)
     destroy(s);
 }
 
+static void test_heartbeat_timeout(void)
+{
+    struct Server *s = fixture();
+    process_message(s, 0, REQ_PING " " HEARTBEAT_ARG);
+    process_message(s, 1, REQ_PING);
+    CHECK(contains(s, 0, MSG_PONG) && contains(s, 1, MSG_PONG));
+    CHECK(s->clients[0].heartbeat_enabled && !s->clients[1].heartbeat_enabled);
+
+    now += HEARTBEAT_TIMEOUT_MS;
+    CHECK(start_match(s, 0, 1, MATCHMAKING_MATCH));
+    int index = s->clients[0].game_index;
+    now += HEARTBEAT_TIMEOUT_MS - 1;
+    process_message(s, 0, REQ_SHOW_BOARD);
+    CHECK(!s->clients[0].failed);
+
+    now += HEARTBEAT_TIMEOUT_MS - 1;
+    process_deadlines(s);
+    CHECK(s->games[index].active && !s->clients[0].failed && !s->clients[1].failed);
+    ++now;
+    process_deadlines(s);
+    CHECK(s->clients[0].failed && !s->clients[1].failed);
+
+    remove_client(s, 0);
+    CHECK(!s->games[index].active);
+    CHECK(contains(s, 1, "GAME_RESULT WIN DISCONNECT"));
+    destroy(s);
+}
+
 int main(void)
 {
+    test_heartbeat_timeout();
     test_queue();
     test_challenges();
     test_fleets();

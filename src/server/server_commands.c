@@ -80,14 +80,20 @@ void process_message(struct Server *s, int ci, const char *message)
         emit_error(s, ci, ERR_UNKNOWN_COMMAND, NULL);
         return;
     }
+    c->last_message_ms = server_now(s);
     const char *command = argv[0];
     if (!strcmp(command, REQ_HELLO) && argc == 1)
     {
         emit(s, ci, MSG_WELCOME);
         return;
     }
-    if (!strcmp(command, REQ_PING) && argc == 1)
+    if (!strcmp(command, REQ_PING) &&
+        (argc == 1 || (argc == 2 && !strcmp(argv[1], HEARTBEAT_ARG))))
     {
+        if (argc == 2)
+        {
+            c->heartbeat_enabled = 1;
+        }
         emit(s, ci, MSG_PONG);
         return;
     }

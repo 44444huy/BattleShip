@@ -1,16 +1,29 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 #include "messages.h"
 #include "protocol.h"
 
 #define MESSAGE_SIZE 256
+
+static int64_t monotonic_ms(void)
+{
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+    {
+        perror("clock_gettime");
+        exit(EXIT_FAILURE);
+    }
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
 
 /*
  * Prints one server line according to its message name. The first word
@@ -249,11 +262,32 @@ int main(int argc, char *argv[])
     int input_open = 1;
     int quit_sent = 0;
     int show_prompt = 1;
+    int64_t next_ping_ms = monotonic_ms();
 
     setvbuf(stdin, NULL, _IONBF, 0);
 
     while (1)
     {
+        struct timeval heartbeat_wait;
+        struct timeval *timeout = NULL;
+        if (input_open && !quit_sent)
+        {
+            int64_t now = monotonic_ms();
+            if (now >= next_ping_ms)
+            {
+                if (send_line(server_fd, REQ_PING " " HEARTBEAT_ARG) == -1)
+                {
+                    perror("send heartbeat");
+                    break;
+                }
+                next_ping_ms = now + HEARTBEAT_INTERVAL_MS;
+            }
+            int64_t wait_ms = next_ping_ms - now;
+            heartbeat_wait.tv_sec = wait_ms / 1000;
+            heartbeat_wait.tv_usec = (wait_ms % 1000) * 1000;
+            timeout = &heartbeat_wait;
+        }
+
         if (show_prompt && input_open && !quit_sent)
         {
             printf("> ");
@@ -270,7 +304,7 @@ int main(int argc, char *argv[])
             FD_SET(STDIN_FILENO, &read_fds);
         }
 
-        int ready = select(server_fd + 1, &read_fds, NULL, NULL, NULL);
+        int ready = select(server_fd + 1, &read_fds, NULL, NULL, timeout);
 
         if (ready == -1)
         {
