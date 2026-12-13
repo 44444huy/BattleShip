@@ -42,7 +42,7 @@ class Match:
     own: Board = field(default_factory=Board)
     enemy: Board = field(default_factory=Board)
     own_sunk: set = field(default_factory=set)
-    enemy_sunk: set = field(default_factory=set)
+    enemy_sunk_ships: dict[int, Ship] = field(default_factory=dict)
     automatic: bool = False
     fleet_ready: bool = False
     my_turn: bool | None = None
@@ -53,6 +53,10 @@ class Match:
     clock: Clock = field(default_factory=Clock)
     snapshot: tuple | None = None
     message: str = "Đang nhận danh sách tàu…"
+
+    @property
+    def enemy_sunk(self):
+        return {square for ship in self.enemy_sunk_ships.values() for square in ship.squares()}
 
     @property
     def can_shoot(self):
@@ -108,7 +112,9 @@ class Match:
             shot = "Bạn bắn" if kind == "SHOT_RESULT" else "Đối thủ bắn"
             self.message = f"{shot} {args[0]}: {'trúng' if args[1] == 'HIT' else 'trượt'}."
         elif kind == "SHIP_SUNK":
-            self.enemy_sunk.update(Ship(args[1], args[2], int(args[3])).squares())
+            ship = Ship(args[1], args[2], int(args[3]))
+            ship.squares()
+            self.enemy_sunk_ships[int(args[0])] = ship
             self.message = "Bạn đã đánh chìm một tàu đối thủ!"
         elif kind == "YOUR_SHIP_SUNK":
             self.own_sunk.update(self.draft.ships[int(args[0])].squares())

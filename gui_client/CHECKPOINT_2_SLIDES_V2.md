@@ -308,7 +308,7 @@ REPLAY_EVENT 12 3800 SHOT 0 A1 HIT
 | 1:45–2:05 | Trên B bấm **Đầu hàng** → **Đồng ý**. Đọc kết quả và ghi nhớ mã trận. | A thắng, B thua, Elo hiện trên màn kết quả. |
 | 2:05–2:45 | Trên A bấm **Về sảnh** → **Xếp hạng & lịch sử** → **Lịch sử của bạn**. Bấm vào dòng có mã trận vừa thấy, bấm **Xem lại trận đã chọn** → **Đến cuối**. | Mã trận trên replay khớp. Chỉ lại `A1` và `J10` trên bàn của B. |
 
-**Khi cần rút thao tác** — Mở **Xem lại trận** ngay từ màn kết quả. Nếu GUI chưa mở được kết nối lúc trình chiếu, chuyển sang clip hoặc ảnh đã chuẩn bị và tiếp tục phần giải thích A1, kết quả và replay. [Nút replay trong lịch sử](battleship_gui/views/records.py#L44) · [Nút xem lại ở màn kết quả](battleship_gui/views/match.py#L71)
+**Khi cần rút thao tác** — Mở **Xem lại trận** ngay từ màn kết quả. Nếu GUI chưa mở được kết nối lúc trình chiếu, chuyển sang clip hoặc ảnh đã chuẩn bị và tiếp tục phần giải thích A1, kết quả và replay. [Nút replay trong lịch sử](battleship_gui/views/records.py#L44) · [Nút xem lại ở màn kết quả](battleship_gui/views/match.py#L89)
 
 ## 14. Slide 14 · Verification & Current Limits | 0:25
 
@@ -326,7 +326,7 @@ REPLAY_EVENT 12 3800 SHOT 0 A1 HIT
 
 > On this baseline, we ran the rules and server tests, a TCP integration suite, and a two-client GUI test against the C server. That gives us separate checks for the game rules, the messages and the player flow. We still have fixed timer settings and a ranked-only Elo policy.
 
-**Ghi chú tập nói** — Dùng kết quả đã kiểm tra trên `adb8e08`. Bài GUI chờ hết thời hạn theo đồng hồ thật được bỏ qua ở lượt chạy mặc định. Trước buổi báo cáo, chạy lại trên commit sẽ demo nếu nhóm ghép thêm thay đổi. [Cách chạy kiểm thử](../README.md#verification) · [Bài kiểm thử hai GUI](tests/test_gui_integration.py#L90)
+**Ghi chú tập nói** — Dùng kết quả đã kiểm tra trên `adb8e08`. Bài GUI chờ hết thời hạn theo đồng hồ thật được bỏ qua ở lượt chạy mặc định. Trước buổi báo cáo, chạy lại trên commit sẽ demo nếu nhóm ghép thêm thay đổi. [Cách chạy kiểm thử](../README.md#verification) · [Bài kiểm thử hai GUI](tests/test_gui_integration.py#L91)
 
 ## 15. Câu hỏi có thể gặp
 

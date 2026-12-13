@@ -14,11 +14,12 @@ class Frame:
     paused: bool = False
     draw: bool = False
     result: tuple | None = None
+    ships: tuple[dict[int, Ship], dict[int, Ship]] = field(default_factory=lambda: ({}, {}))
 
     def copy(self):
         return Frame(tuple(board.copy() for board in self.boards),
                      tuple(set(cells) for cells in self.sunk), self.turn,
-                     self.paused, self.draw, self.result)
+                     self.paused, self.draw, self.result, tuple(ships.copy() for ships in self.ships))
 
 
 def player(value):
@@ -36,11 +37,13 @@ def apply(frame, payload):
         raise ProtocolError("Sự kiện replay không hợp lệ.")
     if kind in ("SHIP", "SUNK"):
         owner = player(args[0])
+        number = int(args[1])
         ship = Ship(args[2], args[3], int(args[4]))
         if kind == "SHIP":
             frame.boards[owner].ship(ship)
         else:
             frame.sunk[owner].update(ship.squares())
+        frame.ships[owner][number] = ship
     elif kind == "GAME_READY":
         frame.turn = player(args[0])
     elif kind == "SHOT":

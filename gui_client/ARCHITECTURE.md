@@ -25,7 +25,7 @@ Server giữ trạng thái chính thức của hai bàn cờ, kiểm tra lượt
 | --- | --- |
 | [`views/`](battleship_gui/views/) | Hiển thị các màn hình đăng nhập, sảnh, trận, lịch sử và xem lại. Khi người chơi bấm một nút hoặc một ô, màn hình gọi hàm tương ứng của `MainWindow`. |
 | [`MainWindow`](battleship_gui/window.py#L24) | Điều phối màn hình và lệnh chờ phản hồi. Khi có bản tin về, nó đọc bản tin, chuyển dữ liệu cho `Session` rồi cập nhật màn hình. |
-| [`Session`](battleship_gui/state.py#L172) và [`Match`](battleship_gui/state.py#L36) | `Session` giữ dữ liệu đăng nhập, sảnh, lịch sử và trận hiện tại. `Match` giữ bàn cờ, lượt và thời gian hiển thị của trận. |
+| [`Session`](battleship_gui/state.py#L178) và [`Match`](battleship_gui/state.py#L36) | `Session` giữ dữ liệu đăng nhập, sảnh, lịch sử và trận hiện tại. `Match` giữ bàn cờ, lượt và thời gian hiển thị của trận. |
 | [`protocol.py`](battleship_gui/protocol.py) | `encode_command()` biến lệnh thành một dòng byte. `LineBuffer.feed()` tách các dòng hoàn chỉnh từ dữ liệu TCP. `parse_line()` đọc tên và các trường của bản tin nhận được. |
 | [`Connection`](battleship_gui/connection.py#L13) | Đưa lệnh đã mã hóa vào hàng đợi gửi. Luồng mạng mở socket, gửi và nhận dữ liệu rồi báo lại cho cửa sổ bằng tín hiệu Qt. |
 

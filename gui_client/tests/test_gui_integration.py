@@ -70,10 +70,10 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: window.session.username == name and not window.busy)
         self.assertEqual(login.password.text(), "")
 
-    def place_fleets(self):
+    def place_fleets(self, rows="ACEGI"):
         for window in self.windows:
             self.until(lambda: window.session.match.fleet_spec_ready and not window.busy)
-            for row in "ACEGI":
+            for row in rows:
                 self.click(window.match_view.own.cells[f"{row}1"])
             self.click(window.match_view.submit)
             self.until(lambda: window.session.match.fleet_ready and not window.busy)
@@ -85,6 +85,7 @@ class GuiIntegration(unittest.TestCase):
             from pathlib import Path
             target = Path(directory)
             target.mkdir(parents=True, exist_ok=True)
+            self.qt.processEvents()
             self.assertTrue(window.grab().save(str(target / (name + ".png"))))
 
     def test_ranked_game_replay_controls_and_disconnect(self):
@@ -103,9 +104,23 @@ class GuiIntegration(unittest.TestCase):
         self.click(b.lobby.ready_button)
         self.until(lambda: all(w.session.active_match and w.session.match.fleet_spec_ready for w in self.windows))
         self.assertEqual((a.session.match.opponent, a.session.match.mode), (bob, "MATCHMAKING"))
+        original_size = a.size()
+        a.resize(a.minimumSize())
+        self.qt.processEvents()
+        for coordinate in ("A1", "B1", "J10"):
+            tile = a.match_view.own.cells[coordinate]
+            self.assertIs(a.childAt(tile.mapTo(a, tile.rect().center())), tile)
         self.screenshot(a, "02-placement")
-        self.place_fleets()
+        rows = "ABCDE"  # Touching ships must be drawn as separate hulls.
+        self.place_fleets(rows)
+        a.resize(original_size)
         self.until(lambda: a.session.match.can_shoot)
+        own = a.match_view.own
+        enemy = a.match_view.enemy
+        self.assertEqual(len(own.fleet_overlay.hulls), 5)
+        self.assertIn("Tàu 1", own.cells["A1"].accessibleName())
+        self.assertIn("Tàu 2", own.cells["B1"].accessibleName())
+        self.assertFalse(enemy.fleet_overlay.hulls)
         self.click(a.match_view.pause)
         self.until(lambda: a.session.match.paused_by == alice and b.session.match.paused_by == alice)
         self.assertFalse(b.match_view.resume.isEnabled())
@@ -131,13 +146,20 @@ class GuiIntegration(unittest.TestCase):
             self.until(lambda: a.session.match.paused_by == alice and not a.busy)
             self.click(a.match_view.resume)
             self.until(lambda: a.session.match.can_shoot and not a.busy)
-        for row, length in zip("ACEGI", (5, 4, 3, 3, 2)):
+        for row, length in zip(rows, (5, 4, 3, 3, 2)):
             for column in range(1, length + 1):
                 target = f"{row}{column}"
                 self.click(a.match_view.enemy.cells[target])
-                final = row == "I" and column == 2
+                final = row == rows[-1] and column == length
                 self.until(lambda: (a.session.match.enemy.cell(target) == "X" and
                                     (a.session.match.result if final else a.session.match.can_shoot)))
+                if target == "A1":
+                    self.assertFalse(enemy.fleet_overlay.hulls)
+                    self.assertEqual(enemy.cells[target].property("mark"), "X")
+                elif target == "A5":
+                    self.assertEqual(len(enemy.fleet_overlay.hulls), 1)
+                    self.assertEqual(enemy.cells["A1"].property("mark"), "sunk")
+                    self.assertFalse(enemy.cells["B1"].property("hasHull"))
         self.until(lambda: b.session.match.result is not None)
         self.assertEqual(a.session.match.result[:2], ("WIN", "ALL_SHIPS_SUNK"))
         self.assertEqual(a.session.match.result[-2:], (1016, 16))
@@ -161,10 +183,12 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: a.session.replay is not None and a.session.replay.complete)
         self.assertGreater(len(a.session.replay.events), 100)
         self.click(a.replay_view.last)
+        self.assertEqual([len(board.fleet_overlay.hulls) for board in a.replay_view.boards], [5, 5])
         self.assertEqual(a.replay_view.boards[1].cells["A1"].property("mark"), "sunk")
         self.assertEqual(a.replay_view.boards[0].cells["J10"].property("mark"), "O")
         self.screenshot(a, "06-replay")
         self.click(a.replay_view.first)
+        self.assertTrue(all(not board.fleet_overlay.hulls for board in a.replay_view.boards))
         self.assertEqual(a.replay_view.boards[1].cells["A1"].property("mark"), ".")
         a.exit_replay()
         a.return_lobby()
