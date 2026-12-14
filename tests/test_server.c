@@ -218,6 +218,7 @@ static void test_challenges(void)
     for (int i = 0; i < MAX_GAMES; i++)
     {
         s->games[i].active = s->games[i].playing = s->games[i].paused = 1;
+        s->games[i].match_deadline = now + MATCH_MS;
         s->games[i].client_indices[0] = 4;
         s->games[i].client_indices[1] = 5;
     }
@@ -324,22 +325,89 @@ static void test_timers(void)
     CHECK(g->remaining_ms == 24000);
     process_message(s, 1, "DRAW");
     CHECK(g->draw_offered_by == 0);
-    now += 800000;
+    now += 80000;
     process_deadlines(s);
     CHECK(g->active);
     process_message(s, 1, "DECLINE_DRAW");
     CHECK(g->turn_deadline == now + 24000);
-    for (int n = 0; n < 8; n++)
-    {
-        clear_output(s);
-        now = g->turn_deadline;
-        process_deadlines(s);
-        CHECK(g->active);
-    }
+    CHECK(g->turn_timeouts[0] == 0 && g->turn_timeouts[1] == 1);
     process_message(s, 0, "DRAW");
     process_message(s, 1, "ACCEPT_DRAW");
     CHECK(!g->active && s->clients[0].account.rating == 1000);
     CHECK(scalar(s, "SELECT COUNT(*) FROM matches WHERE reason='DRAW_ACCEPTED'") == 1);
+    destroy(s);
+}
+
+static void test_timeout_results(void)
+{
+    struct Server *s = fixture();
+    manual_game(s, MATCHMAKING_MATCH);
+    struct GameSession *g = &s->games[s->clients[0].game_index];
+    for (int n = 0; n < 4; n++)
+    {
+        now = g->turn_deadline;
+        process_deadlines(s);
+        CHECK(g->active && g->game.current_turn == 1 - n % 2);
+    }
+    clear_output(s);
+    now = g->turn_deadline;
+    process_deadlines(s);
+    CHECK(!g->active &&
+          contains(s, 0, "TURN_TIMEOUT player0\nGAME_RESULT LOSE TURN_TIMEOUT_LIMIT"));
+    CHECK(contains(s, 1, "GAME_RESULT WIN TURN_TIMEOUT_LIMIT") && !contains(s, 1, "YOUR_TURN"));
+    CHECK(
+        scalar(s, "SELECT COUNT(*) FROM matches WHERE reason='TURN_TIMEOUT_LIMIT' AND winner=1") ==
+        1);
+    CHECK(s->clients[1].account.rating == 1016);
+
+    manual_game(s, MATCHMAKING_MATCH);
+    g = &s->games[s->clients[0].game_index];
+    CHECK(g->turn_timeouts[0] == 0 && g->turn_timeouts[1] == 0);
+    process_message(s, 0, "SHOOT J1");
+    now = g->turn_deadline;
+    process_deadlines(s);
+    process_message(s, 0, "SHOOT J2");
+    process_message(s, 1, "SHOOT I1");
+    process_message(s, 1, "SHOOT I2");
+    now = g->turn_deadline;
+    process_deadlines(s);
+    process_message(s, 0, "SHOOT J3");
+    now = g->turn_deadline;
+    process_deadlines(s);
+    CHECK(!g->active && contains(s, 0, "GAME_RESULT WIN TURN_TIMEOUT_LIMIT"));
+
+    manual_game(s, MATCHMAKING_MATCH);
+    g = &s->games[s->clients[0].game_index];
+    CHECK(g->match_deadline == now + MATCH_MS);
+    process_message(s, 0, "SHOOT A1");
+    process_message(s, 0, "PAUSE");
+    CHECK(next_wakeup_ms(s) == MATCH_MS);
+    now = g->match_deadline - 1;
+    CHECK(next_wakeup_ms(s) == 1);
+    now++;
+    process_message(s, 0, "RESUME");
+    CHECK(!g->active && contains(s, 0, "GAME_RESULT DRAW MATCH_TIMEOUT"));
+
+    for (int winner = 0; winner < 2; winner++)
+    {
+        manual_game(s, MATCHMAKING_MATCH);
+        g = &s->games[s->clients[0].game_index];
+        if (winner == 1)
+        {
+            process_message(s, 0, "SHOOT J10");
+        }
+        process_message(s, winner, "SHOOT I1");
+        process_message(s, winner, "SHOOT I2");
+        process_message(s, winner, "SHOOT J9");
+        process_message(s, 1 - winner, "SHOOT A1");
+        process_message(s, 1 - winner, "SHOOT A2");
+        process_message(s, 1 - winner, "SHOOT A3");
+        now = g->match_deadline;
+        process_deadlines(s);
+        CHECK(!g->active && contains(s, winner, "GAME_RESULT WIN MATCH_TIMEOUT"));
+        CHECK(contains(s, 1 - winner, "GAME_RESULT LOSE MATCH_TIMEOUT"));
+        CHECK(scalar(s, "SELECT winner FROM matches ORDER BY id DESC LIMIT 1") == winner);
+    }
     destroy(s);
 }
 
@@ -448,10 +516,13 @@ static void test_pagination_and_validation(void)
     snprintf(query, sizeof(query), "REPLAY %lld", id);
     process_message(s, 0, query);
     CHECK(contains(s, 0, "ERROR 500 Replay unavailable"));
-    for (int i = 0; i < 110; i++)
+    /* Both fleets leave alternate rows empty. Generate 100 misses for pagination. */
+    for (int i = 0; i < 100; i++)
     {
-        now = g->turn_deadline;
-        process_deadlines(s);
+        char shot[32];
+        snprintf(shot, sizeof(shot), "SHOOT %c%d", 'B' + 2 * (i / 20), (i / 2) % 10 + 1);
+        process_message(s, i % 2, shot);
+        CHECK(g->active && contains(s, i % 2, "MISS"));
         clear_output(s);
     }
     process_message(s, 0, "RESIGN");
@@ -488,6 +559,7 @@ int main(void)
     test_challenges();
     test_fleets();
     test_timers();
+    test_timeout_results();
     test_history_and_failures();
     test_sunk_and_win();
     test_pagination_and_validation();

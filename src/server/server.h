@@ -13,6 +13,8 @@
 #define MAX_CLIENTS 100
 #define MAX_GAMES (MAX_CLIENTS / 2)
 #define TURN_MS 30000
+#define MAX_TURN_TIMEOUTS 3
+#define MATCH_MS (20 * 60 * 1000)
 #define PLACEMENT_MS 120000
 
 enum MatchSource
@@ -45,9 +47,10 @@ struct GameSession
     sqlite3_int64 id;
     enum MatchSource source;
     int client_indices[PLAYER_COUNT];
+    int turn_timeouts[PLAYER_COUNT];
     int draw_offered_by, paused, paused_by;
     /* Monotonic deadlines; remaining_ms is saved while play is suspended. */
-    int64_t started_at, placement_deadline, turn_deadline, remaining_ms;
+    int64_t started_at, placement_deadline, turn_deadline, match_deadline, remaining_ms;
     struct Game game;
 };
 

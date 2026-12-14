@@ -127,8 +127,10 @@ snapshots never expose `S`. Send `SHOOT <coordinate>` only on your turn:
 
 Turn messages are `YOUR_TURN <remaining_ms>` and
 `OPPONENT_TURN <remaining_ms>`. On expiry both receive
-`TURN_TIMEOUT <username>`, then new turn messages. No shot is made and no
-forfeit occurs. Deadlines use a monotonic server clock; expiry is processed
+`TURN_TIMEOUT <username>`. The first two timeouts per player pass the turn
+without firing. On that player's third timeout in a match, the opponent wins
+with reason `TURN_TIMEOUT_LIMIT`. Firing does not reset the count.
+Deadlines use a monotonic server clock. Expiry is processed
 before a command received at or after its deadline. Client countdowns are only
 displays of these server-controlled timers, not an authority to extend time.
 
@@ -136,7 +138,7 @@ displays of these server-controlled timers, not an authority to extend time.
 
 After placement, either player may send `PAUSE`; both receive
 `GAME_PAUSED <username> <remaining_ms>`. Only that player can `RESUME`, which
-sends `GAME_RESUMED <username>` and restored turn messages. Pause is unlimited.
+sends `GAME_RESUMED <username>` and restored turn messages. Pauses do not stop the match clock.
 
 `DRAW` sends `DRAW_OFFER_SENT` to its sender and `DRAW_OFFER <username>` to
 the opponent. It freezes the remaining turn time, including while a modal GUI
@@ -151,11 +153,17 @@ while paused; resuming does not unfreeze a still-pending draw, and declining
 does not unfreeze an existing pause. New pauses are rejected while a draw is
 pending. `RESIGN` works even during placement or suspension.
 
+The 20-minute match clock starts when both fleets are ready and runs through
+pauses and draw offers. Its deadline takes priority over turn expiry. The
+player who sank more enemy ships wins. Equal counts result in a draw.
+Partially damaged ships do not count.
+
 ```text
 GAME_RESULT <WIN|LOSE|DRAW> <reason> <match_id> <new_rating> <rating_delta>
 ```
 
-Reasons: `ALL_SHIPS_SUNK`, `RESIGN`, `DRAW_ACCEPTED`, `DISCONNECT`, `LOGOUT`.
+Reasons: `ALL_SHIPS_SUNK`, `RESIGN`, `DRAW_ACCEPTED`, `MATCH_TIMEOUT`,
+`TURN_TIMEOUT_LIMIT`, `DISCONNECT`, `LOGOUT`.
 This message is sent only after the outcome, final event and both rating
 updates commit together. New accounts start at 1000; matchmaking uses Elo
 expected score `1/(1+10^((opponent_rating-rating)/400))`, K=32, with nearest
@@ -204,7 +212,7 @@ Winner index is 0/1 or -1 for a draw. Omit the cursor (equivalent to 0) to start
 Each page returns up to 100 events, with a repeated header. If the end cursor
 is nonnegative, request `REPLAY <match_id> <cursor>` to continue after that
 sequence; -1 means complete. Pagination bounds memory/output even for games
-with unlimited pauses/timeouts. It does not discard events. Fetch all pages
+with many pauses. It does not discard events. Fetch all pages
 before treating a replay as complete. Only participants can fetch finished
 matches; live, aborted, nonexistent and unauthorized requests all return
 `ERROR Replay unavailable`.
@@ -219,7 +227,7 @@ from match creation. Payloads are:
 | `GAME_READY <first_player>` | Begin shooting with 30000 ms |
 | `SHOT <shooter> <cell> <HIT|MISS>` | Apply hit/miss to the other board; hit retains turn, miss switches |
 | `SUNK <owner> <id> <start> <H|V> <length>` | Mark that owner's ship sunk |
-| `TIMEOUT <player>` | Transfer turn, change no cells, reset to 30000 ms |
+| `TIMEOUT <player>` | Pass turn without firing or lose on third timeout |
 | `PAUSE <player>`, `RESUME <player>` | Suspend/restore remaining time |
 | `DRAW_OFFER <player>`, `DRAW_DECLINED <player>` | Suspend/restore for draw negotiation |
 | `RESULT <winner_index> <reason> <delta0> <delta1>` | Final outcome; DRAW_ACCEPTED records draw acceptance |

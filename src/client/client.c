@@ -76,7 +76,7 @@ static void show_message(const char *line)
     }
     else if (strcmp(name, MSG_TURN_TIMEOUT) == 0)
     {
-        printf("%s ran out of time; the turn passes.\n", a);
+        printf("%s ran out of time. Three turn timeouts in a match mean a loss.\n", a);
     }
     else if (strcmp(name, MSG_MATCH_FOUND) == 0)
     {
