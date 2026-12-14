@@ -43,7 +43,7 @@ class Match:
     own: Board = field(default_factory=Board)
     enemy: Board = field(default_factory=Board)
     own_sunk: set = field(default_factory=set)
-    enemy_sunk: set = field(default_factory=set)
+    enemy_sunk_ships: dict[int, Ship] = field(default_factory=dict)
     automatic: bool = False
     fleet_ready: bool = False
     my_turn: bool | None = None
@@ -54,6 +54,10 @@ class Match:
     clock: Clock = field(default_factory=Clock)
     snapshot: tuple | None = None
     message: str = "Đang nhận danh sách tàu…"
+
+    @property
+    def enemy_sunk(self):
+        return {square for ship in self.enemy_sunk_ships.values() for square in ship.squares()}
 
     @property
     def can_shoot(self):
@@ -109,7 +113,9 @@ class Match:
             shot = "Bạn bắn" if kind == "SHOT_RESULT" else "Đối thủ bắn"
             self.message = f"{shot} {args[0]}: {'trúng' if args[1] == 'HIT' else 'trượt'}."
         elif kind == "SHIP_SUNK":
-            self.enemy_sunk.update(Ship(args[1], args[2], int(args[3])).squares())
+            ship = Ship(args[1], args[2], int(args[3]))
+            ship.squares()
+            self.enemy_sunk_ships[int(args[0])] = ship
             self.message = "Bạn đã đánh chìm một tàu đối thủ!"
         elif kind == "YOUR_SHIP_SUNK":
             self.own_sunk.update(self.draft.ships[int(args[0])].squares())
@@ -174,7 +180,7 @@ ENDS = {"ONLINE_LIST_END": "ONLINE_LIST", "READY_LIST_END": "READY_LIST",
 class Session:
     username: str = ""
     registered: bool = False
-    queued: bool = False
+    queued_at: float | None = None
     online: list = field(default_factory=list)
     ready: list = field(default_factory=list)
     incoming: set = field(default_factory=set)
@@ -191,6 +197,10 @@ class Session:
     next_history: int = -1
     replay: Replay | None = None
     lists: dict = field(default_factory=dict)
+
+    @property
+    def queued(self):
+        return self.queued_at is not None
 
     @property
     def active_match(self):
@@ -230,27 +240,34 @@ class Session:
             self.registered = True
         elif kind == "LOGIN_OK":
             self.username = args[0]
-        elif kind in ("READY_OK", "UNREADY_OK"):
-            self.queued = kind == "READY_OK"
+        elif kind == "READY_OK":
+            if self.queued_at is None:
+                self.queued_at = monotonic()
+        elif kind == "UNREADY_OK":
+            self.queued_at = None
         elif kind == "CHALLENGE_FROM":
             self.incoming.add(args[0])
         elif kind == "CHALLENGE_SENT":
             self.outgoing = args[0]
-            self.queued = False
-        elif kind in ("CHALLENGE_CANCELLED", "CHALLENGE_DECLINED", "DECLINE_CHALLENGE_OK", "WITHDRAW_CHALLENGE_OK"):
+            self.queued_at = None
+        elif kind in ("CHALLENGE_CANCELLED", "CHALLENGE_DECLINED", "DECLINE_CHALLENGE_OK"):
             self.incoming.discard(args[0])
             if self.outgoing == args[0]:
                 self.outgoing = ""
+        elif kind == "WITHDRAW_CHALLENGE_OK" and self.outgoing == args[0]:
+            self.outgoing = ""
         elif kind == "REMATCH_REQUEST":
             self.rematch_in = args[0]
         elif kind == "REMATCH_SENT":
             self.rematch_out = args[0]
-            self.queued = False
-        elif kind in ("REMATCH_CANCELLED", "REMATCH_DECLINED", "DECLINE_REMATCH_OK", "WITHDRAW_REMATCH_OK"):
+            self.queued_at = None
+        elif kind in ("REMATCH_CANCELLED", "REMATCH_DECLINED", "DECLINE_REMATCH_OK"):
             if self.rematch_out == args[0]:
                 self.rematch_out = ""
             if self.rematch_in == args[0]:
                 self.rematch_in = ""
+        elif kind == "WITHDRAW_REMATCH_OK" and self.rematch_out == args[0]:
+            self.rematch_out = ""
         elif kind == "MATCH_FOUND":
             self.matched_opponent = args[0]
         elif kind == "MATCH_START":
@@ -267,7 +284,7 @@ class Session:
             self.match = Match(opponent, mode)
             self.matched_opponent = self.outgoing = self.rematch_in = self.rematch_out = self.last_opponent = ""
             self.incoming.clear()
-            self.queued = False
+            self.queued_at = None
         elif kind == "STATS":
             self.stats = tuple(map(int, args))
         elif kind.startswith("REPLAY_"):

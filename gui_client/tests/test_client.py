@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from battleship_gui.boards import FleetDraft
 from battleship_gui.protocol import LineBuffer, ProtocolError, credentials, encode_command, parse_line
@@ -35,6 +36,28 @@ class ModelTests(unittest.TestCase):
     def feed(self, *lines):
         for line in lines:
             self.session.apply(parse_line(line))
+
+    def test_queue_time_starts_on_first_confirmation_and_resets_on_exit(self):
+        with patch("battleship_gui.state.monotonic", return_value=100.0):
+            self.feed("READY_OK")
+        with patch("battleship_gui.state.monotonic", return_value=110.0):
+            self.feed("READY_OK")
+        self.assertTrue(self.session.queued)
+        self.assertEqual(self.session.queued_at, 100.0)
+
+        self.feed("UNREADY_OK")
+        self.assertFalse(self.session.queued)
+        self.assertIsNone(self.session.queued_at)
+        with patch("battleship_gui.state.monotonic", return_value=120.0):
+            self.feed("READY_OK")
+        self.assertEqual(self.session.queued_at, 120.0)
+
+        for exit_line in ("CHALLENGE_SENT B", "REMATCH_SENT B", "MATCH_START"):
+            with self.subTest(exit_line=exit_line):
+                self.session = Session()
+                self.feed("READY_OK", exit_line)
+                self.assertFalse(self.session.queued)
+                self.assertIsNone(self.session.queued_at)
 
     def test_ranked_start_auto_placement_and_suspension(self):
         self.feed("LOGIN_OK A", "READY_OK", "MATCH_FOUND B", "MATCH_START", "FLEET_BEGIN 5 120000")

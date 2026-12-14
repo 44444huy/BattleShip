@@ -15,6 +15,7 @@ Client terminal hiện có vẫn dùng được và có thể chơi cùng client
    ```
 
    Xem [README của server](../README.md) nếu thiếu thư viện phát triển SQLite/OpenSSL.
+   Để bắt đầu một lượt thử với dữ liệu trống, xem [mục 1.1](#11-dùng-database-mới-cho-mỗi-lần-demo).
 
 2. Trên Windows, mở PowerShell như bình thường (ví dụ từ menu Start),
    rồi chạy lần lượt các lệnh dưới đây. Lệnh đầu tiên chuyển vào thư mục `gui_client`.
@@ -43,6 +44,8 @@ Client terminal hiện có vẫn dùng được và có thể chơi cùng client
 4. Hai người cùng chọn **Tìm trận xếp hạng**, hoặc một bên **Mời thách đấu** và
    bên kia chấp nhận. Danh sách online là ảnh chụp theo lần **Làm mới**;
    lời mời và kết quả ghép trận hiện ngay khi server gửi.
+   Khi đang tìm trận, đồng hồ ở sảnh hiển thị thời gian đã chờ. Với lời mời đã gửi,
+   người gửi có thể bấm **Rút lời mời** trước khi đối phương chấp nhận.
    Khi đặt tàu, chọn tàu và hướng rồi bấm ô trên bàn của mình. Bấm **Gửi đội tàu**
    khi đã đặt đủ năm chiếc. Khi đến lượt, bấm một ô chưa bắn trên bàn đối phương.
 
@@ -53,6 +56,27 @@ Client terminal hiện có vẫn dùng được và có thể chơi cùng client
 TCP hiện không mã hóa; dùng tài khoản thử trên mạng tin cậy. GUI không lưu mật
 khẩu. Ngắt kết nối khi đang chơi có thể bị tính là bỏ cuộc; server không hỗ trợ
 nối lại trận cũ. Đồng hồ trên GUI hiển thị thời hạn server gửi.
+
+### 1.1. Dùng database mới cho mỗi lần demo
+
+Mỗi lần thử demo, hãy chạy server với **một đường dẫn database mới**. Nếu chạy
+lại `./server 8080 /tmp/battleship-gui-demo.db`, server sẽ mở lại file cũ và
+dùng tiếp tài khoản, Elo và lịch sử đã lưu.
+
+Trong **terminal Ubuntu/WSL đang chạy server**, bấm **Ctrl+C** để dừng lần
+chạy cũ. Sau đó, ở thư mục có `./server`, chạy:
+
+```bash
+demo_dir=$(mktemp -d /tmp/battleship-demo.XXXXXX) &&
+  ./server 8080 "$demo_dir/battleship.db"
+```
+
+Mỗi lần chạy đoạn lệnh này, `mktemp` tạo một thư mục riêng và server tạo file
+`battleship.db` mới trong đó. **Database cũ vẫn còn.**
+
+Trên hai cửa sổ GUI, kết nối lại tới cùng địa chỉ và cổng `8080`, rồi **đăng
+ký lại hai tài khoản**. Bạn có thể dùng lại tên cũ. Cả hai tài khoản mới sẽ
+bắt đầu ở **Elo 1000**.
 
 ## 2. Tìm địa chỉ server WSL
 

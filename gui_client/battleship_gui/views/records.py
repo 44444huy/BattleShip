@@ -114,6 +114,7 @@ class ReplayView(QWidget):
         self.boards = [BoardView(), BoardView()]
         for title, board in zip(self.names, self.boards):
             column = QVBoxLayout()
+            title.setProperty("role", "boardHeading")
             column.addWidget(title)
             column.addWidget(board, 1)
             boards.addLayout(column, 1)
@@ -148,7 +149,7 @@ class ReplayView(QWidget):
         self.summary.setText(f"Trận #{replay.match_id}" + ("" if replay.complete else " · Đang tải…"))
         for i, board in enumerate(self.boards):
             self.names[i].setText(f"{names[i]}" + (" · đang lượt" if frame.turn == i and not frame.paused and not frame.draw else ""))
-            board.render(frame.boards[i], frame.sunk[i])
+            board.render(frame.boards[i], frame.sunk[i], ships=frame.ships[i])
         self.first.setEnabled(self.step > 0)
         self.previous.setEnabled(self.step > 0)
         self.next.setEnabled(self.step < len(replay.events))

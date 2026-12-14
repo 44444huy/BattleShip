@@ -2,6 +2,8 @@
 
 A two-player Battleship game written in C with a TCP client-server model.
 
+See the [system architecture](ARCHITECTURE.md) for how the clients, server and database work together.
+
 ## Build
 
 Build in Linux or WSL. On Debian/Ubuntu, install the compiler, SQLite and
@@ -29,6 +31,11 @@ To compile and run the tests:
 make test
 make integration
 ```
+
+## Desktop GUI
+
+A Python + PySide6 client is available in [`gui_client/`](gui_client/README.md).
+It connects directly to the same C server over the existing TCP protocol.
 
 ## Run The Online Game
 
@@ -176,9 +183,9 @@ it is not `-1`. See [PROTOCOL.md](PROTOCOL.md) for exact response formats.
   in participant-only replays after completion.
 
 The durations are currently server constants (`PLACEMENT_MS`, `TURN_MS` in
-`server.h`), not per-player configurable settings. JavaFX and client-side
-countdown displays are the next phase. Rating only matchmaking is intentionally
-narrower than the rubric's wording about updates after every match.
+`server.h`), not per-player configurable settings. The desktop client displays the server
+countdowns. Rating only matchmaking is intentionally narrower than the rubric's
+wording about updates after every match.
 
 ## Implementation map
 

@@ -1,8 +1,8 @@
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..state import MODES, REASONS, RESULTS
 from .board import BoardView
-from .common import button, label, section
+from .common import button, label
 
 
 def time_text(ms):
@@ -16,7 +16,9 @@ class MatchView(QWidget):
         self.app = app
         self._match = None
         self._ship_rows = None
-        root = section(self, "Trận BattleShip", "Mỗi người bảo vệ đội tàu của mình và bắn vào bàn đối phương.")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(20, 10, 20, 10)
+        root.setSpacing(7)
         head = QHBoxLayout()
         self.heading = label("", "heading")
         self.timer = QLabel("00:00")
@@ -26,11 +28,25 @@ class MatchView(QWidget):
         root.addLayout(head)
 
         self.place_panel = QWidget()
-        row = QHBoxLayout(self.place_panel)
+        panel = QVBoxLayout(self.place_panel)
+        panel.setContentsMargins(0, 0, 0, 0)
+        panel.setSpacing(5)
+        fleet = QHBoxLayout()
+        self.ship_group = QButtonGroup(self)
+        self.ship_buttons = {}
+        for number in range(1, 6):
+            ship = QPushButton()
+            ship.setObjectName("fleetShip")
+            ship.setCheckable(True)
+            self.ship_group.addButton(ship, number)
+            self.ship_buttons[number] = ship
+            fleet.addWidget(ship, 1)
+        self.select_ship(1)
+        self.ship_group.idClicked.connect(lambda _: self.update_clock())
+        panel.addLayout(fleet)
+
+        row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        self.ship = QComboBox()
-        self.ship.setAccessibleName("Tàu cần đặt")
-        self.ship.setMinimumWidth(200)
         self.direction = QComboBox()
         self.direction.setAccessibleName("Hướng đặt tàu")
         self.direction.setMinimumWidth(105)
@@ -38,10 +54,10 @@ class MatchView(QWidget):
         self.direction.addItem("Dọc ↓", "V")
         self.undo = button("Gỡ tàu đang chọn", self.remove_ship)
         self.submit = button("Gửi đội tàu", app.submit_fleet, True)
-        for widget in (self.ship, self.direction, self.undo, self.submit):
+        for widget in (self.direction, self.undo, self.submit):
             row.addWidget(widget)
         row.addStretch(1)
-        self.ship.currentIndexChanged.connect(lambda _: self.update_clock())
+        panel.addLayout(row)
         root.addWidget(self.place_panel)
 
         boards = QHBoxLayout()
@@ -49,11 +65,13 @@ class MatchView(QWidget):
         self.enemy = BoardView(app.shoot)
         for title, widget in (("Bàn của bạn", self.own), ("Bàn đối phương", self.enemy)):
             column = QVBoxLayout()
-            column.addWidget(label(title, "heading"))
+            column.setSpacing(5)
+            column.addWidget(label(title, "boardHeading"))
             column.addWidget(widget, 1)
             boards.addLayout(column, 1)
         root.addLayout(boards, 1)
-        root.addWidget(label("■ Tàu của bạn       × Trúng       ○ Trượt       × ô đậm: tàu đã chìm", "muted"))
+        self.legend = label("Thân có số: tàu       × Trúng       ○ Trượt       Thân đỏ: tàu đã chìm", "muted")
+        root.addWidget(self.legend)
         self.message = label("")
         root.addWidget(self.message)
 
@@ -71,33 +89,40 @@ class MatchView(QWidget):
         self.lobby = button("Về sảnh", app.return_lobby)
         self.replay = button("Xem lại trận", app.replay_finished_match)
         for widget in (self.pause, self.resume, self.draw, self.accept_draw, self.decline_draw, self.resign,
-                       self.rematch, self.withdraw_rematch, self.accept_rematch, self.decline_rematch, self.lobby, self.replay):
+                       self.rematch, self.withdraw_rematch, self.accept_rematch, self.decline_rematch,
+                       self.lobby, self.replay):
             row.addWidget(widget)
         row.addStretch()
         root.addLayout(row)
 
     def place_ship(self, cell):
-        self.app.place_ship(self.ship.currentData(), cell, self.direction.currentData())
+        self.app.place_ship(self.ship_group.checkedId(), cell, self.direction.currentData())
 
     def remove_ship(self):
-        self.app.remove_ship(self.ship.currentData())
+        self.app.remove_ship(self.ship_group.checkedId())
+
+    def select_ship(self, number):
+        self.ship_buttons[number].setChecked(True)
 
     def _render_choices(self, match):
-        rows = [(n, f"{name} · {length} ô{' · đã đặt' if n in match.draft.ships else ''}")
-                for n, (name, length) in sorted(match.draft.specs.items())]
+        rows = [(number, name, length, number in match.draft.ships)
+                for number, (name, length) in sorted(match.draft.specs.items())]
         if rows == self._ship_rows and match is self._match:
             return
-        previous = self.ship.currentData()
+        if self._match is not match:
+            self.select_ship(1)
         self._ship_rows = rows
         self._match = match
-        self.ship.blockSignals(True)
-        self.ship.clear()
-        for number, text in rows:
-            self.ship.addItem(text, number)
-        target = self.ship.findData(previous)
-        if target >= 0:
-            self.ship.setCurrentIndex(target)
-        self.ship.blockSignals(False)
+        for number, button in self.ship_buttons.items():
+            button.setVisible(number in match.draft.specs)
+        for number, name, length, placed in rows:
+            button = self.ship_buttons[number]
+            status = "Đã đặt" if placed else "Chưa đặt"
+            button.setText(f"{number} · {name}\n{length} ô · {status}")
+            button.setAccessibleName(f"Tàu {number}, {name}, {length} ô, {status}")
+            button.setProperty("placed", placed)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
     @staticmethod
     def control(widget, show, enabled):
@@ -110,6 +135,7 @@ class MatchView(QWidget):
             return
         self._render_choices(match)
         self.place_panel.setVisible(match.phase == "placement")
+        self.legend.setVisible(match.phase != "placement")
         playing = match.phase == "battle"
         active = match.phase != "finished"
         self.control(self.pause, playing and not match.paused_by, not busy and not match.draw)
@@ -120,8 +146,8 @@ class MatchView(QWidget):
         self.control(self.resign, active, not busy)
         self.control(self.rematch, not active and not session.rematch_in and match.result[0] != "ABORTED",
                      not busy and not session.rematch_out)
-        self.control(self.withdraw_rematch, not active and session.rematch_out, not busy)
         self.control(self.accept_rematch, not active and session.rematch_in, not busy)
+        self.control(self.withdraw_rematch, not active and session.rematch_out, not busy)
         self.control(self.decline_rematch, not active and session.rematch_in, not busy)
         self.control(self.lobby, not active, True)
         self.control(self.replay, not active and match.result[0] != "ABORTED", not busy)
@@ -163,10 +189,13 @@ class MatchView(QWidget):
         mode = MODES.get(match.mode, "")
         self.heading.setText(f"{state}   ·   {match.opponent or 'Đối thủ'}" + (f"   ·   {mode}" if mode else ""))
         self.timer.setText(time_text(remaining))
-        for control in (self.ship, self.direction):
+        for control in (*self.ship_buttons.values(), self.direction):
             control.setEnabled(placing)
-        self.undo.setEnabled(placing and self.ship.currentData() in match.draft.ships)
+        selected = self.ship_group.checkedId()
+        self.undo.setEnabled(placing and selected in match.draft.ships)
         self.submit.setEnabled(placing and match.draft.complete)
         board = match.draft.board() if match.phase == "placement" and not match.fleet_ready else match.own
-        self.own.render(board, match.own_sunk, placing)
-        self.enemy.render(match.enemy, match.enemy_sunk, match.can_shoot and not busy, unshot_only=True)
+        self.own.render(board, match.own_sunk, placing, ships=match.draft.ships,
+                        selected_ship=selected if placing else None)
+        self.enemy.render(match.enemy, match.enemy_sunk, match.can_shoot and not busy,
+                          unshot_only=True, ships=match.enemy_sunk_ships)

@@ -219,11 +219,11 @@ class MainWindow(QMainWindow):
             self.inform(str(error), True)
             return
         self.inform(f"Đã đặt {draft.specs[number][0]} tại {coordinate}. Bố trí chưa gửi lên server.")
-        self.render()
         for other in sorted(draft.specs):
             if other not in draft.ships:
-                self.match_view.ship.setCurrentIndex(self.match_view.ship.findData(other))
+                self.match_view.select_ship(other)
                 break
+        self.render()
 
     def remove_ship(self, number):
         if self.placement_allowed():
@@ -372,6 +372,8 @@ class MainWindow(QMainWindow):
             self.disconnect_session("Server không phản hồi đúng hạn. Hãy kết nối lại.", True)
         if self.stack.currentWidget() is self.match_view:
             self.match_view.update_clock()
+        elif self.stack.currentWidget() is self.lobby:
+            self.lobby.update_queue_timer(self.session.queued_at)
 
     @Slot(int, str)
     def on_closed(self, generation, reason):

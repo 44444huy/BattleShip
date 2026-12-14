@@ -1,5 +1,7 @@
 # BattleShip · Checkpoint 2 · Group 08
 
+Bản lưu Checkpoint 2. Khi chuẩn bị demo bản tích hợp, xem [hướng dẫn chạy GUI](README.md) và [giao thức hiện tại](../PROTOCOL.md).
+
 Bản nội dung cho 9 slide. **On slide** là phần đưa lên PowerPoint. **Lời nói mẫu** là phần để tập trình bày bằng tiếng Anh. Có thể diễn đạt lại theo cách của mình miễn giữ đúng thứ tự và ý kỹ thuật. Ghi chú tiếng Việt giúp cả nhóm tập demo và chuẩn bị trả lời câu hỏi.
 
 Bản này bám theo `feature/gui` tại commit `c1ffdb9`. Thời lượng tập thử khoảng **8 phút 20 giây**, gồm gần 2 phút demo. Lịch và thời lượng chính thức của Checkpoint 2 vẫn cần xác nhận trên Teams.
@@ -135,7 +137,7 @@ Player A                    C server                     Player B
 
 > Both players first log in and enter the lobby. Once they are matched, the server sends `MATCH_START` and they place their fleets. When both fleets are ready, the server sends `GAME_READY` and tells each player whose turn it is. In this example, A clicks `A1`. The server checks the current turn and whether the coordinate can be shot, records the valid move, then sends the result to both clients. A updates the opponent board, and B updates their own board. Both screens now show the same hit from different sides of the match.
 
-**Ghi chú khi làm slide** — Hai mũi tên kết quả đi trên hai kết nối riêng. Sơ đồ lược bớt các bản tin đặt tàu và cập nhật lượt để giữ trọng tâm vào một phát bắn. Khi nói *hit keeps the turn*, đang minh họa một phát trúng chưa kết thúc trận. [Đặc tả đặt tàu](../PROTOCOL.md#L75) · [Xử lý phát bắn](../server_game.c#L188)
+**Ghi chú khi làm slide** — Hai mũi tên kết quả đi trên hai kết nối riêng. Sơ đồ lược bớt các bản tin đặt tàu và cập nhật lượt để giữ trọng tâm vào một phát bắn. Khi nói *hit keeps the turn*, đang minh họa một phát trúng chưa kết thúc trận. [Đặc tả đặt tàu](../PROTOCOL.md#L78) · [Xử lý phát bắn](../src/server/server_game.c#L188)
 
 ## 8. Slide 8 · Live Demo — Two Clients, One Match | 1:50
 
@@ -173,7 +175,7 @@ Player A                    C server                     Player B
 
 > We verify the game rules separately and also run integration tests that connect to the C server using real TCP sockets. Those tests check that split commands are handled correctly, unhit ships stay hidden from the opponent, and a finished match can still be replayed after a restart. One current design decision is that only ranked matchmaking changes Elo. Direct challenges and rematches still appear in statistics and history.
 
-**Ghi chú tập nói** — Ngày 21/11/2026, `make all test integration` chạy thành công trong Ubuntu WSL trên bản sao tạm của `c1ffdb9`. Đây là kết quả của bộ kiểm thử máy chủ và TCP, còn phần thao tác hai cửa sổ ở slide 8 cần tập riêng trước buổi trình bày. Bảng tiêu chí Topic 4 dùng diễn đạt cập nhật điểm sau mỗi trận. Nếu thầy hỏi, nêu cách tính hiện tại và xác nhận cách chấm cho trận thách đấu và tái đấu. Đồng hồ đặt tàu và lượt bắn hiện dùng thời hạn cố định do server đặt. [Phạm vi kiểm thử](../README.md#L205) · [Ghi chú về Elo](../README.md#L179)
+**Ghi chú tập nói** — Ngày 21/11/2026, `make all test integration` chạy thành công trong Ubuntu WSL trên bản sao tạm của `c1ffdb9`. Đây là kết quả của bộ kiểm thử máy chủ và TCP, còn phần thao tác hai cửa sổ ở slide 8 cần tập riêng trước buổi trình bày. Bảng tiêu chí Topic 4 dùng diễn đạt cập nhật điểm sau mỗi trận. Nếu thầy hỏi, nêu cách tính hiện tại và xác nhận cách chấm cho trận thách đấu và tái đấu. Đồng hồ đặt tàu và lượt bắn hiện dùng thời hạn cố định do server đặt. [Phạm vi kiểm thử](../README.md#L217) · [Ghi chú về Elo](../README.md#L183)
 
 ## 10. Câu hỏi có thể gặp
 
@@ -181,10 +183,10 @@ Player A                    C server                     Player B
 | --- | --- | --- |
 | Phần nào do nhóm tự thiết kế? | **We designed the text format, commands, arguments, error messages and server events.** Python’s standard socket API gives us access to TCP. Each client connects directly to the C server. | [Mở socket GUI](battleship_gui/connection.py#L47) · [Đặc tả bản tin](../PROTOCOL.md#L1) |
 | Vì sao dùng dòng văn bản? | **Our game commands are short, and we can inspect them directly during debugging.** A newline marks the end of each message, and both sides buffer incoming bytes to find it. | [Định dạng và giới hạn bản tin](../PROTOCOL.md#L1) |
-| Xử lý nhiều kết nối và dữ liệu nhận thiếu ở đâu? | **The server monitors sockets with `select()`.** Each client has separate input and output buffers. A partial line stays in its input buffer until LF arrives. | [Vòng lặp `select()`](../server.c#L53) · [`receive_client_data()`](../server_connection.c#L25) · [`LineBuffer.feed()`](battleship_gui/protocol.py#L17) |
-| Bên B biết A vừa bắn bằng cách nào? | **The server sends `OPPONENT_SHOT` to B.** A gets `SHOT_RESULT`. The client routes each line by its message name and updates the corresponding board. | [`shoot_command()`](../server_game.c#L188) · [Cập nhật bàn cờ GUI](battleship_gui/state.py#L104) |
-| Đối thủ có lấy được tọa độ tàu chưa trúng không? | **The live opponent board hides unhit ships.** The server can reveal the geometry of a sunk ship. Complete fleet data is available to participants in a replay after the match. | [Bàn cờ và phát bắn](../PROTOCOL.md#L106) · [Quyền xem replay](../PROTOCOL.md#L193) |
-| Ai quyết định hết giờ? | **The C server owns the deadline.** The GUI displays the remaining time it receives. When a turn expires, the server passes the turn without firing a shot. | [Quy tắc đồng hồ](../PROTOCOL.md#L127) · [`process_deadlines()`](../server_game.c#L281) |
-| Elo được cập nhật khi nào? | **We update ratings when a ranked matchmaking game finishes.** Challenges and rematches count in statistics and history with a zero rating change. | [Kết quả và Elo](../PROTOCOL.md#L154) · [Ghi chú đối chiếu tiêu chí Topic 4](../README.md#L179) |
+| Xử lý nhiều kết nối và dữ liệu nhận thiếu ở đâu? | **The server monitors sockets with `select()`.** Each client has separate input and output buffers. A partial line stays in its input buffer until LF arrives. | [Vòng lặp `select()`](../src/server/server.c#L90) · [`receive_client_data()`](../src/server/server_connection.c#L46) · [`LineBuffer.feed()`](battleship_gui/protocol.py#L17) |
+| Bên B biết A vừa bắn bằng cách nào? | **The server sends `OPPONENT_SHOT` to B.** A gets `SHOT_RESULT`. The client routes each line by its message name and updates the corresponding board. | [`shoot_command()`](../src/server/server_game.c#L188) · [Cập nhật bàn cờ GUI](battleship_gui/state.py#L109) |
+| Đối thủ có lấy được tọa độ tàu chưa trúng không? | **The live opponent board hides unhit ships.** The server can reveal the geometry of a sunk ship. Complete fleet data is available to participants in a replay after the match. | [Bàn cờ và phát bắn](../PROTOCOL.md#L109) · [Quyền xem replay](../PROTOCOL.md#L198) |
+| Ai quyết định hết giờ? | **The C server owns the deadline.** The GUI displays the remaining time it receives. When a turn expires, the server passes the turn without firing a shot. | [Quy tắc đồng hồ](../PROTOCOL.md#L130) · [`process_deadlines()`](../src/server/server_game.c#L436) |
+| Elo được cập nhật khi nào? | **We update ratings when a ranked matchmaking game finishes.** Challenges and rematches count in statistics and history with a zero rating change. | [Kết quả và Elo](../PROTOCOL.md#L157) · [Ghi chú đối chiếu tiêu chí Topic 4](../README.md#L183) |
 
 Khi chuyển nội dung lên PowerPoint, có thể để bảng lệnh đầy đủ trong phụ lục và mở [đặc tả giao thức](../PROTOCOL.md) nếu thầy hỏi tới cú pháp chi tiết. Phần nói chính giữ một ví dụ `SHOOT A1` từ byte đầu tiên đến lúc cả hai bàn cờ cập nhật.

@@ -70,10 +70,10 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: window.session.username == name and not window.busy)
         self.assertEqual(login.password.text(), "")
 
-    def place_fleets(self):
+    def place_fleets(self, rows="ACEGI"):
         for window in self.windows:
             self.until(lambda: window.session.match.fleet_spec_ready and not window.busy)
-            for row in "ACEGI":
+            for row in rows:
                 self.click(window.match_view.own.cells[f"{row}1"])
             self.click(window.match_view.submit)
             self.until(lambda: window.session.match.fleet_ready and not window.busy)
@@ -85,6 +85,7 @@ class GuiIntegration(unittest.TestCase):
             from pathlib import Path
             target = Path(directory)
             target.mkdir(parents=True, exist_ok=True)
+            self.qt.processEvents()
             self.assertTrue(window.grab().save(str(target / (name + ".png"))))
 
     def test_ranked_game_replay_controls_and_disconnect(self):
@@ -103,9 +104,23 @@ class GuiIntegration(unittest.TestCase):
         self.click(b.lobby.ready_button)
         self.until(lambda: all(w.session.active_match and w.session.match.fleet_spec_ready for w in self.windows))
         self.assertEqual((a.session.match.opponent, a.session.match.mode), (bob, "MATCHMAKING"))
+        original_size = a.size()
+        a.resize(a.minimumSize())
+        self.qt.processEvents()
+        for coordinate in ("A1", "B1", "J10"):
+            tile = a.match_view.own.cells[coordinate]
+            self.assertIs(a.childAt(tile.mapTo(a, tile.rect().center())), tile)
         self.screenshot(a, "02-placement")
-        self.place_fleets()
+        rows = "ABCDE"  # Touching ships must be drawn as separate hulls.
+        self.place_fleets(rows)
+        a.resize(original_size)
         self.until(lambda: a.session.match.can_shoot)
+        own = a.match_view.own
+        enemy = a.match_view.enemy
+        self.assertEqual(len(own.fleet_overlay.hulls), 5)
+        self.assertIn("Tàu 1", own.cells["A1"].accessibleName())
+        self.assertIn("Tàu 2", own.cells["B1"].accessibleName())
+        self.assertFalse(enemy.fleet_overlay.hulls)
         self.click(a.match_view.pause)
         self.until(lambda: a.session.match.paused_by == alice and b.session.match.paused_by == alice)
         self.assertFalse(b.match_view.resume.isEnabled())
@@ -126,20 +141,27 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: a.session.match.can_shoot)
         self.screenshot(a, "03-battle")
         # Create more than 100 recorded events to exercise real replay pagination.
-        for row in "BDFH":
+        for row in "FGHI":
             for column in range(1, 10):
                 target = f"{row}{column}"
                 self.click(a.match_view.enemy.cells[target])
                 self.until(lambda: b.session.match.can_shoot)
                 self.click(b.match_view.enemy.cells[target])
                 self.until(lambda: a.session.match.can_shoot)
-        for row, length in zip("ACEGI", (5, 4, 3, 3, 2)):
+        for row, length in zip(rows, (5, 4, 3, 3, 2)):
             for column in range(1, length + 1):
                 target = f"{row}{column}"
                 self.click(a.match_view.enemy.cells[target])
-                final = row == "I" and column == 2
+                final = row == rows[-1] and column == length
                 self.until(lambda: (a.session.match.enemy.cell(target) == "X" and
                                     (a.session.match.result if final else a.session.match.can_shoot)))
+                if target == "A1":
+                    self.assertFalse(enemy.fleet_overlay.hulls)
+                    self.assertEqual(enemy.cells[target].property("mark"), "X")
+                elif target == "A5":
+                    self.assertEqual(len(enemy.fleet_overlay.hulls), 1)
+                    self.assertEqual(enemy.cells["A1"].property("mark"), "sunk")
+                    self.assertFalse(enemy.cells["B1"].property("hasHull"))
         self.until(lambda: b.session.match.result is not None)
         self.assertEqual(a.session.match.result[:2], ("WIN", "ALL_SHIPS_SUNK"))
         self.assertEqual(a.session.match.result[-2:], (1016, 16))
@@ -163,10 +185,12 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: a.session.replay is not None and a.session.replay.complete)
         self.assertGreater(len(a.session.replay.events), 100)
         self.click(a.replay_view.last)
+        self.assertEqual([len(board.fleet_overlay.hulls) for board in a.replay_view.boards], [5, 5])
         self.assertEqual(a.replay_view.boards[1].cells["A1"].property("mark"), "sunk")
         self.assertEqual(a.replay_view.boards[0].cells["J10"].property("mark"), "O")
         self.screenshot(a, "06-replay")
         self.click(a.replay_view.first)
+        self.assertTrue(all(not board.fleet_overlay.hulls for board in a.replay_view.boards))
         self.assertEqual(a.replay_view.boards[1].cells["A1"].property("mark"), ".")
         a.exit_replay()
         a.return_lobby()
@@ -175,7 +199,7 @@ class GuiIntegration(unittest.TestCase):
         self.click(b.match_view.rematch)
         self.until(lambda: a.session.rematch_in == bob and not b.busy)
         self.click(b.match_view.withdraw_rematch)
-        self.until(lambda: not a.session.rematch_in and not b.session.rematch_out)
+        self.until(lambda: not a.session.rematch_in and not b.session.rematch_out and not b.busy)
         self.click(b.match_view.rematch)
         self.until(lambda: a.session.rematch_in == bob and not b.busy)
         self.click(a.lobby.accept_rematch)
@@ -196,11 +220,6 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: all(not w.busy for w in self.windows))
         picked = next(row for row in range(a.lobby.people.rowCount()) if a.lobby.people.item(row, 0).text() == bob)
         a.lobby.people.selectRow(picked)
-        self.click(a.lobby.challenge)
-        self.until(lambda: alice in b.session.incoming)
-        self.click(a.lobby.withdraw)
-        self.until(lambda: not a.session.outgoing and alice not in b.session.incoming)
-        self.assertTrue(a.lobby.ready_button.isEnabled())
         self.click(a.lobby.challenge)
         self.until(lambda: alice in b.session.incoming)
         self.click(b.lobby.decline)
@@ -232,6 +251,56 @@ class GuiIntegration(unittest.TestCase):
         self.click(a.lobby.logout)
         self.until(lambda: not a.session.username and a.stack.currentWidget() is a.login_view)
         self.assertTrue(a.connected)
+
+    def test_lobby_challenge_highlight_and_ranked_timer(self):
+        a, b = self.windows
+        suffix = uuid.uuid4().hex[:9]
+        alice, bob = f"lobby_a_{suffix}", f"lobby_b_{suffix}"
+        self.sign_in(a, alice)
+        self.sign_in(b, bob)
+        for window in self.windows:
+            window.resize(window.minimumSize())
+        self.click(a.lobby.refresh)
+        self.until(lambda: not a.busy and any(name == bob for name, _ in a.session.online))
+
+        self.assertFalse(a.lobby.queue_timer.isVisible())
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.assertTrue(a.lobby.queue_timer.isVisible())
+        self.assertIn("0 đối thủ đang tìm trận", a.lobby.summary.text())
+        self.until(lambda: not a.lobby.queue_timer.text().endswith("00:00"))
+        self.screenshot(a, "01-lobby-queue-time")
+        self.click(a.lobby.ready_button)
+        self.until(lambda: not a.session.queued and not a.busy)
+        self.assertFalse(a.lobby.queue_timer.isVisible())
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.assertTrue(a.lobby.queue_timer.text().endswith("00:00"))
+
+        picked = next(row for row in range(a.lobby.people.rowCount()) if a.lobby.people.item(row, 0).text() == bob)
+        a.lobby.people.selectRow(picked)
+        self.click(a.lobby.challenge)
+        self.until(lambda: a.session.outgoing == bob and alice in b.session.incoming)
+        self.assertFalse(a.lobby.queue_timer.isVisible())
+        self.assertTrue(b.lobby.invitation_card.property("incoming"))
+        self.assertIn("1 đang chờ", b.lobby.invitation_heading.text())
+        self.assertEqual(b.lobby.invitations.currentItem().text(), alice)
+        self.assertTrue(b.lobby.invitations.currentItem().font().bold())
+        self.screenshot(b, "02-lobby-incoming-challenge")
+        self.click(a.lobby.withdraw)
+        self.until(lambda: not a.session.outgoing and not a.busy and alice not in b.session.incoming)
+        self.assertFalse(b.lobby.invitation_card.property("incoming"))
+        self.click(a.lobby.challenge)
+        self.until(lambda: alice in b.session.incoming)
+        self.click(b.lobby.decline)
+        self.until(lambda: not a.session.outgoing and not b.busy)
+        self.assertFalse(b.lobby.invitation_card.property("incoming"))
+
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.click(b.lobby.ready_button)
+        self.until(lambda: all(w.session.active_match for w in self.windows))
+        self.assertTrue(all(not w.session.queued and not w.lobby.queue_timer.isVisible() for w in self.windows))
 
     @unittest.skipUnless(os.environ.get("BATTLESHIP_TEST_DEADLINES") == "1", "Optional 150-second real deadline test")
     def test_server_deadlines_preserve_accepted_fleet(self):
