@@ -436,10 +436,21 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
 void process_deadlines(struct Server *s)
 {
     int64_t now = server_now(s);
+    for (int i = 0; i < MAX_CLIENTS; ++i)
+    {
+        struct Client *c = &s->clients[i];
+        if (c->heartbeat_enabled && c->game_index >= 0 &&
+            now - c->last_message_ms >= HEARTBEAT_TIMEOUT_MS)
+        {
+            /* The event loop handles this like a failed socket. */
+            c->failed = 1;
+        }
+    }
     for (int i = 0; i < MAX_GAMES; ++i)
     {
         struct GameSession *g = &s->games[i];
-        if (!g->active)
+        if (!g->active || s->clients[g->client_indices[0]].failed ||
+            s->clients[g->client_indices[1]].failed)
         {
             continue;
         }

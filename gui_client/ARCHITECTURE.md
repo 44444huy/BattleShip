@@ -24,7 +24,7 @@ Server giữ trạng thái chính thức của hai bàn cờ, kiểm tra lượt
 | Thành phần | Vai trò |
 | --- | --- |
 | [`views/`](battleship_gui/views/) | Hiển thị các màn hình đăng nhập, sảnh, trận, lịch sử và xem lại. Khi người chơi bấm một nút hoặc một ô, màn hình gọi hàm tương ứng của `MainWindow`. |
-| [`MainWindow`](battleship_gui/window.py#L24) | Điều phối màn hình và lệnh chờ phản hồi. Khi có bản tin về, nó đọc bản tin, chuyển dữ liệu cho `Session` rồi cập nhật màn hình. |
+| [`MainWindow`](battleship_gui/window.py#L25) | Điều phối màn hình và lệnh chờ phản hồi. Khi có bản tin về, nó đọc bản tin, chuyển dữ liệu cho `Session` rồi cập nhật màn hình. |
 | [`Session`](battleship_gui/state.py#L180) và [`Match`](battleship_gui/state.py#L37) | `Session` giữ dữ liệu đăng nhập, sảnh, lịch sử và trận hiện tại. `Match` giữ bàn cờ, lượt và thời gian hiển thị của trận. |
 | [`protocol.py`](battleship_gui/protocol.py) | `encode_command()` biến lệnh thành một dòng byte. `LineBuffer.feed()` tách các dòng hoàn chỉnh từ dữ liệu TCP. `parse_line()` đọc tên và các trường của bản tin nhận được. |
 | [`Connection`](battleship_gui/connection.py#L13) | Đưa lệnh đã mã hóa vào hàng đợi gửi. Luồng mạng mở socket, gửi và nhận dữ liệu rồi báo lại cho cửa sổ bằng tín hiệu Qt. |
@@ -56,7 +56,7 @@ flowchart TB
 
 **Luồng** là một đường thực thi trong chương trình. Luồng giao diện chạy vòng lặp Qt để nhận thao tác và vẽ cửa sổ. Khi người chơi bấm nút, `Connection.send()` mã hóa lệnh và đưa vào hàng đợi ngay. Luồng mạng chạy `Connection._run()` để gửi byte từ hàng đợi và nhận byte từ server, nên giao diện vẫn phản hồi trong lúc chờ dữ liệu. [Hàm đưa lệnh vào hàng đợi](battleship_gui/connection.py#L34) · [Vòng lặp mạng](battleship_gui/connection.py#L47)
 
-Một lần đọc TCP có thể trả nửa dòng hoặc nhiều dòng liền nhau. Luồng mạng giữ phần chưa đủ trong `LineBuffer`, rồi phát tín hiệu Qt `line` mỗi khi có một dòng hoàn chỉnh. **Tín hiệu Qt** là cách báo dữ liệu từ luồng mạng về luồng giao diện. `MainWindow.on_line()` đọc nội dung, xác định dòng nào là phản hồi của lệnh đang chờ, rồi chuyển dữ liệu cho `Session.apply()`. Sự kiện do server chủ động gửi, chẳng hạn lời thách đấu, cũng đi qua đường nhận này. [Tách dòng](battleship_gui/protocol.py#L17) · [Xử lý bản tin trên giao diện](battleship_gui/window.py#L286)
+Một lần đọc TCP có thể trả nửa dòng hoặc nhiều dòng liền nhau. Luồng mạng giữ phần chưa đủ trong `LineBuffer`, rồi phát tín hiệu Qt `line` mỗi khi có một dòng hoàn chỉnh. **Tín hiệu Qt** là cách báo dữ liệu từ luồng mạng về luồng giao diện. `MainWindow.on_line()` đọc nội dung, xác định dòng nào là phản hồi của lệnh đang chờ, rồi chuyển dữ liệu cho `Session.apply()`. Sự kiện do server chủ động gửi, chẳng hạn lời thách đấu, cũng đi qua đường nhận này. [Tách dòng](battleship_gui/protocol.py#L17) · [Xử lý bản tin trên giao diện](battleship_gui/window.py#L288)
 
 ## 3. Một phát bắn đi qua hệ thống thế nào?
 

@@ -57,6 +57,12 @@ TCP hiện không mã hóa; dùng tài khoản thử trên mạng tin cậy. GUI
 khẩu. Ngắt kết nối khi đang chơi có thể bị tính là bỏ cuộc; server không hỗ trợ
 nối lại trận cũ. Đồng hồ trên GUI hiển thị thời hạn server gửi.
 
+Khi demo heartbeat, build server và chạy GUI từ cùng nhánh `integration/final-demo`.
+Trong trận, GUI gửi `PING HEARTBEAT` mỗi 15 giây trên kết nối đang chơi. Nếu
+server không nhận lệnh nào từ client đó trong 45 giây, server xử lý mất kết nối.
+Nút **Kiểm tra PING** ở màn đăng nhập vẫn dùng để thử kết nối thủ công.
+[Đặc tả heartbeat](../PROTOCOL.md#match-heartbeat)
+
 ### 1.1. Dùng database mới cho mỗi lần demo
 
 Mỗi lần thử demo, hãy chạy server với **một đường dẫn database mới**. Nếu chạy
@@ -146,3 +152,7 @@ $env:BATTLESHIP_TEST_PORT = '8080'
 
 Đặt thêm `BATTLESHIP_TEST_DEADLINES=1` nếu muốn thử cả 120 giây đặt tàu và 30 giây
 hết lượt với server thật. Bài này chờ theo thời gian thực.
+
+Đặt `BATTLESHIP_TEST_HEARTBEAT=1` để chạy bài kiểm tra mất liên lạc trong
+trận. Bài giữ socket của một client mở, ngừng tín hiệu nền từ client đó và
+kiểm tra kết quả mất kết nối sau khoảng 45 giây.

@@ -19,6 +19,7 @@ from .views.records import RecordsView, ReplayView
 LOBBY_QUERIES = (("LIST_ONLINE", ()), ("LIST_READY", ()), ("LIST_CHALLENGES", ()), ("STATS", ()))
 RECORD_QUERIES = (("STATS", ()), ("LEADERBOARD", (0,)), ("HISTORY", (0,)))
 PARTS = set(LISTS) | set(LISTS.values()) | {"BOARD_ROW", "REPLAY_EVENT", "FLEET_SHIP", "OWN_SHIP"}
+HEARTBEAT_INTERVAL = 15
 
 
 class MainWindow(QMainWindow):
@@ -36,6 +37,7 @@ class MainWindow(QMainWindow):
         self.generation = None
         self.pending = None
         self.timeout_at = 0
+        self.next_heartbeat_at = 0.0
         self.jobs = deque()
         self.rank_offset = self.history_offset = 0
         self.replay_return = None
@@ -290,6 +292,8 @@ class MainWindow(QMainWindow):
             event = parse_line(line)
             kind, args = event.kind, event.args
             pending = self.pending if self.is_reply(kind, args) else None
+            if kind == "PONG" and pending is None:
+                return  # Background heartbeat. A manual PING still gets a notice.
             self.session.apply(event, pending)
             if pending:
                 self.pending = None
@@ -324,6 +328,7 @@ class MainWindow(QMainWindow):
             if pending and pending[0] == "REPLAY":
                 self.exit_replay()
         elif kind == "MATCH_START":
+            self.next_heartbeat_at = 0.0
             self.jobs.clear()
             self.page(self.match_view)
             self.inform("Đã vào trận. Chuẩn bị đội tàu.")
@@ -368,8 +373,17 @@ class MainWindow(QMainWindow):
                 self.disconnect_session("Đã đóng kết nối.")
 
     def tick(self):
-        if (self.pending or self.connecting) and monotonic() >= self.timeout_at:
+        now = monotonic()
+        if (self.pending or self.connecting) and now >= self.timeout_at:
             self.disconnect_session("Server không phản hồi đúng hạn. Hãy kết nối lại.", True)
+        if self.connected and not self.closing and self.session.active_match and now >= self.next_heartbeat_at:
+            try:
+                # Use the socket queue without occupying the player's pending command.
+                self.connection.send("PING", "HEARTBEAT")
+            except ConnectionError:
+                pass  # Retry on the next tick if the queue was full.
+            else:
+                self.next_heartbeat_at = now + HEARTBEAT_INTERVAL
         if self.stack.currentWidget() is self.match_view:
             self.match_view.update_clock()
         elif self.stack.currentWidget() is self.lobby:

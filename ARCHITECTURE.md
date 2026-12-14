@@ -124,7 +124,7 @@ sequenceDiagram
 
 | Muốn lần theo | Bắt đầu từ |
 | --- | --- |
-| Bấm A1 rồi GUI gửi lệnh như thế nào? | [`MainWindow.shoot()`](gui_client/battleship_gui/window.py#L237) → [`Connection.send()`](gui_client/battleship_gui/connection.py#L34) |
+| Bấm A1 rồi GUI gửi lệnh như thế nào? | [`MainWindow.shoot()`](gui_client/battleship_gui/window.py#L239) → [`Connection.send()`](gui_client/battleship_gui/connection.py#L34) |
 | Server ghép dữ liệu TCP thành lệnh ở đâu? | [`receive_client_data()`](src/server/server_connection.c#L46) → [`process_message()`](src/server/server_commands.c#L51) |
 | Ai xác nhận phát bắn hợp lệ và cập nhật bàn? | [`shoot_command()`](src/server/server_game.c#L188) → [`play_turn()`](src/game/game.c#L331) |
 | Kết quả và lịch sử được ghi và đọc ở đâu? | [`finish_match()`](src/server/server_match.c#L59) → [`storage_finish()`](src/storage/storage.c#L135). Các yêu cầu đọc đi qua [`send_query()`](src/server/server_queries.c#L38). |

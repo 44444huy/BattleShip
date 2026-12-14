@@ -133,6 +133,16 @@ QUIT
 Each command is one text line. The client automatically adds the newline
 required by the server protocol.
 
+The terminal client sends `PING HEARTBEAT` on connect and every 15 seconds.
+The Python GUI sends the same command every 15 seconds during a match,
+starting with fleet placement and continuing through any suspension.
+The server replies `PONG`. This opts the connection into timeout checks
+during a match, including fleet placement and pauses. The timer starts at
+match start and refreshes on each complete, parsed command. After 45 seconds
+of silence, the server applies the same disconnect loss as a closed socket.
+Manual `PING` still replies `PONG` without enabling timeouts. See the
+[heartbeat details](PROTOCOL.md#match-heartbeat).
+
 Persistent information commands (login required):
 
 ```text

@@ -274,3 +274,18 @@ The names and codes live in `messages.h`.
 | 600 | Server full | 100 connections in use; the server then closes the socket |
 | 601 | Server game capacity reached | No free match slot; sent to both players |
 | 602 | Storage unavailable | Database error; nothing was saved |
+
+## Match heartbeat
+
+`PING HEARTBEAT` returns `PONG` and opts that TCP connection into heartbeat
+timeouts. A plain `PING` returns `PONG` without opting in. The terminal client
+sends heartbeats every 15 seconds after connecting. The GUI sends them every
+15 seconds during a match, starting at `MATCH_START` and including placement
+and suspension. GUI heartbeat replies are silent. Manual PING remains a
+connection check in the login view.
+
+Only active matches are subject to heartbeat timeouts. The server starts the
+silence timer at match start and refreshes it when it reads a parsed command
+from that client. After 45 seconds of silence, an opted-in connection is
+treated as disconnected. The server uses the existing `DISCONNECT` result
+handling for the match.

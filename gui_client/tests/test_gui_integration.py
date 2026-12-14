@@ -4,6 +4,7 @@ import os
 import time
 import unittest
 import uuid
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 PORT = os.environ.get("BATTLESHIP_TEST_PORT")
@@ -301,6 +302,45 @@ class GuiIntegration(unittest.TestCase):
         self.click(b.lobby.ready_button)
         self.until(lambda: all(w.session.active_match for w in self.windows))
         self.assertTrue(all(not w.session.queued and not w.lobby.queue_timer.isVisible() for w in self.windows))
+
+    @unittest.skipUnless(os.environ.get("BATTLESHIP_TEST_HEARTBEAT") == "1", "Optional 45-second heartbeat test")
+    def test_heartbeat_disconnects_silent_client_without_closing_socket(self):
+        a, b = self.windows
+        suffix = uuid.uuid4().hex[:9]
+        self.sign_in(a, f"pulse_a_{suffix}")
+        self.sign_in(b, f"pulse_b_{suffix}")
+        pongs_a, pongs_b = [], []
+        for window, pongs in ((a, pongs_a), (b, pongs_b)):
+            window.connection.line.connect(
+                lambda _generation, line, pongs=pongs: pongs.append(time.monotonic()) if line == "PONG" else None)
+
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.click(b.lobby.ready_button)
+        self.until(lambda: pongs_a and pongs_b)
+        self.assertTrue(all(w.session.match.phase == "placement" for w in self.windows))
+        self.assertTrue(all(not w.busy and "PONG" not in w.notice.text() for w in self.windows))
+
+        send = b.connection.send
+
+        def silence_heartbeat(name, *args):
+            if (name, args) != ("PING", ("HEARTBEAT",)):
+                send(name, *args)
+
+        with patch.object(b.connection, "send", side_effect=silence_heartbeat):
+            self.until(lambda: len(pongs_a) >= 2, timeout=20)
+            self.assertTrue(b.connected and not b.session.match.result)
+            self.assertEqual(len(pongs_b), 1)
+            self.until(lambda: not b.connected and a.session.match.result is not None, timeout=37)
+
+        self.assertGreaterEqual(time.monotonic() - pongs_b[0], 43)
+        self.assertGreaterEqual(len(pongs_a), 3)
+        self.assertTrue(a.connected)
+        self.assertEqual(a.session.match.result[:2], ("WIN", "DISCONNECT"))
+        with patch.object(a.connection, "send") as send_after_result:
+            a.next_heartbeat_at = 0.0
+            a.tick()
+            send_after_result.assert_not_called()
 
     @unittest.skipUnless(os.environ.get("BATTLESHIP_TEST_DEADLINES") == "1", "Optional 150-second real deadline test")
     def test_server_deadlines_preserve_accepted_fleet(self):

@@ -328,7 +328,7 @@ REPLAY_EVENT 12 3800 SHOT 0 A1 HIT
 
 > On this baseline, we ran the rules and server tests, a TCP integration suite, and a two-client GUI test against the C server. That gives us separate checks for the game rules, the messages and the player flow. We still have fixed timer settings and a ranked-only Elo policy.
 
-**Ghi chú tập nói** — Dùng kết quả đã kiểm tra trên `adb8e08`. Bài GUI chờ hết thời hạn theo đồng hồ thật được bỏ qua ở lượt chạy mặc định. Trước buổi báo cáo, chạy lại trên commit sẽ demo nếu nhóm ghép thêm thay đổi. [Cách chạy kiểm thử](../README.md#verification) · [Bài kiểm thử hai GUI](tests/test_gui_integration.py#L91)
+**Ghi chú tập nói** — Dùng kết quả đã kiểm tra trên `adb8e08`. Bài GUI chờ hết thời hạn theo đồng hồ thật được bỏ qua ở lượt chạy mặc định. Trước buổi báo cáo, chạy lại trên commit sẽ demo nếu nhóm ghép thêm thay đổi. [Cách chạy kiểm thử](../README.md#verification) · [Bài kiểm thử hai GUI](tests/test_gui_integration.py#L92)
 
 ## 15. Câu hỏi có thể gặp
 

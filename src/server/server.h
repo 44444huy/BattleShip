@@ -29,6 +29,8 @@ enum MatchSource
 struct Client
 {
     int fd, closing, failed;
+    int heartbeat_enabled;
+    int64_t last_message_ms;
     char buffer[MESSAGE_SIZE];
     size_t used;
     int discarding_line;
