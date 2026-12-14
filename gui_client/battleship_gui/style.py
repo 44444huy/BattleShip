@@ -10,6 +10,10 @@ QLabel[role='muted'] { color: #425d73; }
 QLabel#notice { background: #dfedf2; color: #163f50; padding: 10px 16px; }
 QLabel#notice[error='true'] { background: #ffe7e3; color: #852b20; }
 QLabel#clock { background: #173e5c; color: white; padding: 6px 12px; border-radius: 6px; font-size: 20px; font-weight: 700; }
+QLabel#queueTimer { background: #deedf4; color: #123954; padding: 6px 10px; border-radius: 6px; font-weight: 700; }
+QFrame#invitationCard { background: #f2f7fb; border: 2px solid #c3d8e5; border-radius: 8px; }
+QFrame#invitationCard[incoming='true'] { background: #e5f4f0; border-color: #398375; }
+QFrame#invitationCard QLabel { background: transparent; }
 QWidget#loginCard { background: white; border: 1px solid #c3d8e5; border-radius: 10px; }
 QWidget#loginCard QLabel { background: transparent; }
 QLineEdit, QComboBox, QSpinBox, QListWidget, QTableWidget { background: white; border: 1px solid #9db7c8; border-radius: 5px; padding: 5px; }

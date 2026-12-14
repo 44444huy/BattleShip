@@ -246,6 +246,51 @@ class GuiIntegration(unittest.TestCase):
         self.until(lambda: not a.session.username and a.stack.currentWidget() is a.login_view)
         self.assertTrue(a.connected)
 
+    def test_lobby_challenge_highlight_and_ranked_timer(self):
+        a, b = self.windows
+        suffix = uuid.uuid4().hex[:9]
+        alice, bob = f"lobby_a_{suffix}", f"lobby_b_{suffix}"
+        self.sign_in(a, alice)
+        self.sign_in(b, bob)
+        for window in self.windows:
+            window.resize(window.minimumSize())
+        self.click(a.lobby.refresh)
+        self.until(lambda: not a.busy and any(name == bob for name, _ in a.session.online))
+
+        self.assertFalse(a.lobby.queue_timer.isVisible())
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.assertTrue(a.lobby.queue_timer.isVisible())
+        self.assertIn("0 đối thủ đang tìm trận", a.lobby.summary.text())
+        self.until(lambda: not a.lobby.queue_timer.text().endswith("00:00"))
+        self.screenshot(a, "01-lobby-queue-time")
+        self.click(a.lobby.ready_button)
+        self.until(lambda: not a.session.queued and not a.busy)
+        self.assertFalse(a.lobby.queue_timer.isVisible())
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.assertTrue(a.lobby.queue_timer.text().endswith("00:00"))
+
+        picked = next(row for row in range(a.lobby.people.rowCount()) if a.lobby.people.item(row, 0).text() == bob)
+        a.lobby.people.selectRow(picked)
+        self.click(a.lobby.challenge)
+        self.until(lambda: a.session.outgoing == bob and alice in b.session.incoming)
+        self.assertFalse(a.lobby.queue_timer.isVisible())
+        self.assertTrue(b.lobby.invitation_card.property("incoming"))
+        self.assertIn("1 đang chờ", b.lobby.invitation_heading.text())
+        self.assertEqual(b.lobby.invitations.currentItem().text(), alice)
+        self.assertTrue(b.lobby.invitations.currentItem().font().bold())
+        self.screenshot(b, "02-lobby-incoming-challenge")
+        self.click(b.lobby.decline)
+        self.until(lambda: not a.session.outgoing and not b.busy)
+        self.assertFalse(b.lobby.invitation_card.property("incoming"))
+
+        self.click(a.lobby.ready_button)
+        self.until(lambda: a.session.queued and not a.busy)
+        self.click(b.lobby.ready_button)
+        self.until(lambda: all(w.session.active_match for w in self.windows))
+        self.assertTrue(all(not w.session.queued and not w.lobby.queue_timer.isVisible() for w in self.windows))
+
     @unittest.skipUnless(os.environ.get("BATTLESHIP_TEST_DEADLINES") == "1", "Optional 150-second real deadline test")
     def test_server_deadlines_preserve_accepted_fleet(self):
         a, b = self.windows

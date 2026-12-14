@@ -178,7 +178,7 @@ ENDS = {"ONLINE_LIST_END": "ONLINE_LIST", "READY_LIST_END": "READY_LIST",
 class Session:
     username: str = ""
     registered: bool = False
-    queued: bool = False
+    queued_at: float | None = None
     online: list = field(default_factory=list)
     ready: list = field(default_factory=list)
     incoming: set = field(default_factory=set)
@@ -195,6 +195,10 @@ class Session:
     next_history: int = -1
     replay: Replay | None = None
     lists: dict = field(default_factory=dict)
+
+    @property
+    def queued(self):
+        return self.queued_at is not None
 
     @property
     def active_match(self):
@@ -234,13 +238,16 @@ class Session:
             self.registered = True
         elif kind == "LOGIN_OK":
             self.username = args[0]
-        elif kind in ("READY_OK", "UNREADY_OK"):
-            self.queued = kind == "READY_OK"
+        elif kind == "READY_OK":
+            if self.queued_at is None:
+                self.queued_at = monotonic()
+        elif kind == "UNREADY_OK":
+            self.queued_at = None
         elif kind == "CHALLENGE_FROM":
             self.incoming.add(args[0])
         elif kind == "CHALLENGE_SENT":
             self.outgoing = args[0]
-            self.queued = False
+            self.queued_at = None
         elif kind in ("CHALLENGE_CANCELLED", "CHALLENGE_DECLINED", "DECLINE_CHALLENGE_OK"):
             self.incoming.discard(args[0])
             if self.outgoing == args[0]:
@@ -249,7 +256,7 @@ class Session:
             self.rematch_in = args[0]
         elif kind == "REMATCH_SENT":
             self.rematch_out = args[0]
-            self.queued = False
+            self.queued_at = None
         elif kind in ("REMATCH_CANCELLED", "REMATCH_DECLINED", "DECLINE_REMATCH_OK"):
             if self.rematch_out == args[0]:
                 self.rematch_out = ""
@@ -271,7 +278,7 @@ class Session:
             self.match = Match(opponent, mode)
             self.matched_opponent = self.outgoing = self.rematch_in = self.rematch_out = self.last_opponent = ""
             self.incoming.clear()
-            self.queued = False
+            self.queued_at = None
         elif kind == "STATS":
             self.stats = tuple(map(int, args))
         elif kind.startswith("REPLAY_"):
