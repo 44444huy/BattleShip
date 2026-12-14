@@ -88,6 +88,7 @@ LIST_CHALLENGES
 CHALLENGE <username>
 ACCEPT_CHALLENGE <username>
 DECLINE_CHALLENGE <username>
+WITHDRAW_CHALLENGE <username>
 ```
 
 Game commands:
@@ -111,6 +112,7 @@ After a game finishes, the previous opponents can use:
 REMATCH
 ACCEPT_REMATCH
 DECLINE_REMATCH
+WITHDRAW_REMATCH
 ```
 
 Connection commands:
@@ -164,7 +166,7 @@ it is not `-1`. See [PROTOCOL.md](PROTOCOL.md) for exact response formats.
   start a fresh timer. Invalid moves do not reset it. A timeout passes the
   turn without firing. A player loses on their third timeout in a match,
   even if they fired between timeouts.
-- Either player can pause once setup is complete, without a usage limit;
+- Either player can pause once setup is complete, once per match for up to 30 seconds;
   only the player who paused can resume. A pending draw offer also freezes
   the remaining turn time. Declining a draw/resuming restores that remainder
   when no other suspension remains.

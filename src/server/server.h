@@ -16,6 +16,10 @@
 #define MAX_TURN_TIMEOUTS 3
 #define MATCH_MS (20 * 60 * 1000)
 #define PLACEMENT_MS 120000
+#define MATCH_MS (20 * 60 * 1000)
+#define PAUSE_MS 30000
+#define DRAW_OFFER_MS 30000
+#define MAX_DRAW_OFFERS 2
 
 enum MatchSource
 {

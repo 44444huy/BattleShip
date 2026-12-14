@@ -309,7 +309,7 @@ static void test_timers(void)
     now += 5000;
     process_message(s, 0, "PAUSE");
     CHECK(g->paused && g->remaining_ms == 25000);
-    now += 900000;
+    now += 1000;
     process_deadlines(s);
     CHECK(g->game.current_turn == 0);
     process_message(s, 1, "RESUME");
@@ -332,7 +332,11 @@ static void test_timers(void)
     CHECK(g->turn_deadline == now + 24000);
     CHECK(g->turn_timeouts[0] == 0 && g->turn_timeouts[1] == 1);
     process_message(s, 0, "DRAW");
-    process_message(s, 1, "ACCEPT_DRAW");
+    process_message(s, 1, "DECLINE_DRAW");
+    process_message(s, 0, "DRAW");
+    CHECK(g->draw_offered_by == -1 && contains(s, 0, "Draw offer limit reached"));
+    process_message(s, 1, "DRAW");
+    process_message(s, 0, "ACCEPT_DRAW");
     CHECK(!g->active && s->clients[0].account.rating == 1000);
     CHECK(scalar(s, "SELECT COUNT(*) FROM matches WHERE reason='DRAW_ACCEPTED'") == 1);
     destroy(s);

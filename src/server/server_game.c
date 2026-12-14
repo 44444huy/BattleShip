@@ -294,6 +294,26 @@ static void resume_timer(struct Server *s, struct GameSession *g)
     }
 }
 
+static void resume_game(struct Server *s, int index, int player, int expired)
+{
+    struct GameSession *g = &s->games[index];
+    if (!record_event(s, index, "RESUME %d", player))
+    {
+        return;
+    }
+    g->paused = 0;
+    g->paused_by = -1;
+    if (expired)
+    {
+        emit_both(s, g, MSG_GAME_PAUSE_EXPIRED);
+    }
+    else
+    {
+        emit_both(s, g, MSG_GAME_RESUMED " %s", s->clients[g->client_indices[player]].account.username);
+    }
+    resume_timer(s, g);
+}
+
 void handle_game_command(struct Server *s, int ci, const char *command, int argc, char **argv)
 {
     struct Client *c = &s->clients[ci];
@@ -341,6 +361,12 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
             emit_error(s, ci, ERR_ALREADY_SUSPENDED, NULL);
             return;
         }
+        if (g->pause_used[p])
+        {
+            emit_error(s, ci, ERR_ALREADY_SUSPENDED, "Pause already used this match");
+            return;
+        }
+        g->pause_deadline = server_now(s) + PAUSE_MS;
         /* Freeze at command handling time, not after the disk commit latency. */
         freeze_timer(s, g);
         if (!record_event(s, index, "PAUSE %d", p))
@@ -349,6 +375,7 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
         }
         g->paused = 1;
         g->paused_by = p;
+        g->pause_used[p] = 1;
         emit_both(
             s, g, MSG_GAME_PAUSED " %s %lld", c->account.username, (long long)g->remaining_ms);
     }
@@ -359,14 +386,7 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
             emit_error(s, ci, ERR_NOT_PAUSER, NULL);
             return;
         }
-        if (!record_event(s, index, "RESUME %d", p))
-        {
-            return;
-        }
-        g->paused = 0;
-        g->paused_by = -1;
-        emit_both(s, g, MSG_GAME_RESUMED " %s", c->account.username);
-        resume_timer(s, g);
+        resume_game(s, index, p, 0);
     }
     else if (!strcmp(command, REQ_DRAW))
     {
@@ -375,12 +395,19 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
             emit_error(s, ci, ERR_DRAW_PENDING, NULL);
             return;
         }
+        if (g->draw_offers[p] >= MAX_DRAW_OFFERS)
+        {
+            emit_error(s, ci, ERR_DRAW_PENDING, "Draw offer limit reached");
+            return;
+        }
+        g->draw_deadline = server_now(s) + DRAW_OFFER_MS;
         freeze_timer(s, g);
         if (!record_event(s, index, "DRAW_OFFER %d", p))
         {
             return;
         }
         g->draw_offered_by = p;
+        ++g->draw_offers[p];
         emit(s, ci, MSG_DRAW_OFFER_SENT);
         emit(s, g->client_indices[1 - p], MSG_DRAW_OFFER " %s", c->account.username);
     }
