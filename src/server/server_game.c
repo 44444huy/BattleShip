@@ -32,8 +32,8 @@ static void begin_play(struct Server *s, int index)
         return;
     }
     g->playing = 1;
-    g->remaining_ms = TURN_MS;
     int64_t now = server_now(s);
+    g->remaining_ms = TURN_MS;
     g->turn_deadline = now + TURN_MS;
     g->match_deadline = now + MATCH_MS;
     emit_both(s, g, MSG_GAME_READY);
@@ -433,6 +433,19 @@ void handle_game_command(struct Server *s, int ci, const char *command, int argc
     }
 }
 
+static int count_sunk_ships(const struct Player *player)
+{
+    int count = 0;
+    for (int j = 0; j < FLEET_SIZE; ++j)
+    {
+        if (is_ship_sunk(player->board, &player->fleet[j]))
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
 void process_deadlines(struct Server *s)
 {
     int64_t now = server_now(s);
@@ -456,7 +469,10 @@ void process_deadlines(struct Server *s)
         }
         if (g->playing && now >= g->match_deadline)
         {
-            finish_match(s, i, -1, "MATCH_TIMEOUT");
+            int score0 = count_sunk_ships(&g->game.players[1]);
+            int score1 = count_sunk_ships(&g->game.players[0]);
+            int winner = score0 == score1 ? -1 : (score0 > score1 ? 0 : 1);
+            finish_match(s, i, winner, "MATCH_TIMEOUT");
             continue;
         }
         if (g->paused && now >= g->pause_deadline)
@@ -503,6 +519,11 @@ void process_deadlines(struct Server *s)
             }
             emit_both(
                 s, g, MSG_TURN_TIMEOUT " %s", s->clients[g->client_indices[p]].account.username);
+            if (++g->turn_timeouts[p] >= MAX_TURN_TIMEOUTS)
+            {
+                finish_match(s, i, 1 - p, "TURN_TIMEOUT_LIMIT");
+                continue;
+            }
             g->game.current_turn = 1 - p;
             g->turn_deadline = server_now(s) + TURN_MS;
             announce_turn(s, g);

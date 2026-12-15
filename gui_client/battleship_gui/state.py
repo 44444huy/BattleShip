@@ -11,7 +11,9 @@ RESULTS = {"WIN": "Thắng", "LOSE": "Thua", "DRAW": "Hòa"}
 REASONS = {"MATCH_TIMEOUT": "Hết thời gian trận đấu",
            "ALL_SHIPS_SUNK": "Tất cả tàu của một bên đã chìm", "RESIGN": "Đầu hàng",
            "DRAW_ACCEPTED": "Hai bên đồng ý hòa", "DISCONNECT": "Mất kết nối",
-           "LOGOUT": "Đăng xuất", "SERVER_ERROR": "Lỗi server", "SERVER_SHUTDOWN": "Server đã dừng"}
+           "LOGOUT": "Đăng xuất",
+           "TURN_TIMEOUT_LIMIT": "Hết giờ lượt 3 lần",
+           "SERVER_ERROR": "Lỗi server", "SERVER_SHUTDOWN": "Server đã dừng"}
 MODES = {"MATCHMAKING": "Xếp hạng", "CHALLENGE": "Thách đấu", "REMATCH": "Tái đấu"}
 
 

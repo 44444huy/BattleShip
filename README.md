@@ -180,19 +180,22 @@ it is not `-1`. See [PROTOCOL.md](PROTOCOL.md) for exact response formats.
   forfeits a match. A previously accepted fleet is preserved; an unsubmitted
   GUI arrangement exists only on the client and is discarded on expiry.
 - Each turn lasts 30 seconds. Hits keep the turn, misses transfer it; both
-  start a fresh timer. Invalid moves do not reset it. Expiry transfers the
-  turn without firing or forfeiting, regardless of prior timeouts.
+  start a fresh timer. Invalid moves do not reset it. A timeout passes the
+  turn without firing. A player loses on their third timeout in a match,
+  even if they fired between timeouts.
 - Either player can pause once setup is complete, once per match for up to 30 seconds;
   only the player who paused can resume. A pending draw offer also freezes
   the remaining turn time. Declining a draw/resuming restores that remainder
   when no other suspension remains. Each player can send two draw offers per match,
   and unanswered offers expire after 30 seconds.
-- Battle ends in a draw 20 minutes after both fleets are ready, including time spent suspended.
+- The match ends 20 minutes after both fleets are ready, including pauses
+  and pending draw offers. Whoever sank more enemy ships wins. Equal counts
+  mean a draw, even if one player landed more hits.
 - The server owns both boards. Live updates reveal only shots and sunk-ship
   geometry, not an opponent's surviving ships. Complete fleets are available
   in participant-only replays after completion.
 
-The durations are currently server constants (`PLACEMENT_MS`, `TURN_MS` in
+The durations are currently server constants (`PLACEMENT_MS`, `TURN_MS`, `MATCH_MS` in
 `server.h`), not per-player configurable settings. The desktop client displays the server
 countdowns. Rating only matchmaking is intentionally narrower than the rubric's
 wording about updates after every match.
