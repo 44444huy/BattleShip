@@ -16,7 +16,6 @@
 #define MAX_TURN_TIMEOUTS 3
 #define MATCH_MS (20 * 60 * 1000)
 #define PLACEMENT_MS 120000
-#define MATCH_MS (20 * 60 * 1000)
 #define PAUSE_MS 30000
 #define DRAW_OFFER_MS 30000
 #define MAX_DRAW_OFFERS 2
@@ -53,8 +52,10 @@ struct GameSession
     int client_indices[PLAYER_COUNT];
     int turn_timeouts[PLAYER_COUNT];
     int draw_offered_by, paused, paused_by;
+    int pause_used[PLAYER_COUNT], draw_offers[PLAYER_COUNT];
     /* Monotonic deadlines; remaining_ms is saved while play is suspended. */
     int64_t started_at, placement_deadline, turn_deadline, match_deadline, remaining_ms;
+    int64_t pause_deadline, draw_deadline;
     struct Game game;
 };
 

@@ -218,6 +218,8 @@ static void test_challenges(void)
     for (int i = 0; i < MAX_GAMES; i++)
     {
         s->games[i].active = s->games[i].playing = s->games[i].paused = 1;
+        s->games[i].draw_offered_by = -1;
+        s->games[i].pause_deadline = now + PAUSE_MS;
         s->games[i].match_deadline = now + MATCH_MS;
         s->games[i].client_indices[0] = 4;
         s->games[i].client_indices[1] = 5;
@@ -325,11 +327,19 @@ static void test_timers(void)
     CHECK(g->remaining_ms == 24000);
     process_message(s, 1, "DRAW");
     CHECK(g->draw_offered_by == 0);
-    now += 80000;
+    CHECK(next_wakeup_ms(s) == DRAW_OFFER_MS);
+    now = g->draw_deadline;
     process_deadlines(s);
-    CHECK(g->active);
-    process_message(s, 1, "DECLINE_DRAW");
-    CHECK(g->turn_deadline == now + 24000);
+    CHECK(g->active && g->draw_offered_by == -1 && g->turn_deadline == now + 24000);
+    CHECK(contains(s, 1, "DRAW_EXPIRED"));
+    process_message(s, 0, "PAUSE");
+    CHECK(!g->paused && contains(s, 0, "Pause already used this match"));
+    process_message(s, 1, "PAUSE");
+    CHECK(g->paused && next_wakeup_ms(s) == PAUSE_MS);
+    now = g->pause_deadline;
+    process_deadlines(s);
+    CHECK(!g->paused && g->turn_deadline == now + 24000);
+    CHECK(contains(s, 0, "GAME_PAUSE_EXPIRED"));
     CHECK(g->turn_timeouts[0] == 0 && g->turn_timeouts[1] == 1);
     process_message(s, 0, "DRAW");
     process_message(s, 1, "DECLINE_DRAW");
@@ -384,9 +394,9 @@ static void test_timeout_results(void)
     g = &s->games[s->clients[0].game_index];
     CHECK(g->match_deadline == now + MATCH_MS);
     process_message(s, 0, "SHOOT A1");
-    process_message(s, 0, "PAUSE");
-    CHECK(next_wakeup_ms(s) == MATCH_MS);
     now = g->match_deadline - 1;
+    process_message(s, 0, "PAUSE");
+    CHECK(g->paused);
     CHECK(next_wakeup_ms(s) == 1);
     now++;
     process_message(s, 0, "RESUME");

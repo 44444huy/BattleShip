@@ -464,6 +464,24 @@ void process_deadlines(struct Server *s)
             finish_match(s, i, winner, "MATCH_TIMEOUT");
             continue;
         }
+        if (g->paused && now >= g->pause_deadline)
+        {
+            resume_game(s, i, g->paused_by, 1);
+            if (!g->active)
+            {
+                continue;
+            }
+        }
+        if (g->draw_offered_by != -1 && now >= g->draw_deadline)
+        {
+            if (!record_event(s, i, "DRAW_EXPIRED %d", g->draw_offered_by))
+            {
+                continue;
+            }
+            g->draw_offered_by = -1;
+            emit_both(s, g, MSG_DRAW_EXPIRED);
+            resume_timer(s, g);
+        }
         if (!g->playing && now >= g->placement_deadline)
         {
             for (int p = 0; p < 2 && g->active; ++p)
@@ -521,9 +539,20 @@ int64_t next_wakeup_ms(struct Server *s)
             continue;
         }
         int64_t deadline = g->playing ? g->match_deadline : g->placement_deadline;
-        if (g->playing && !g->paused && g->draw_offered_by == -1 && g->turn_deadline < deadline)
+        if (g->playing)
         {
-            deadline = g->turn_deadline;
+            if (g->paused && g->pause_deadline < deadline)
+            {
+                deadline = g->pause_deadline;
+            }
+            if (g->draw_offered_by != -1 && g->draw_deadline < deadline)
+            {
+                deadline = g->draw_deadline;
+            }
+            if (!g->paused && g->draw_offered_by == -1 && g->turn_deadline < deadline)
+            {
+                deadline = g->turn_deadline;
+            }
         }
         int64_t left = deadline - now;
         if (left < 0)
